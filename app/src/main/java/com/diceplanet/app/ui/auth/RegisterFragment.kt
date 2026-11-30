@@ -1,3 +1,4 @@
+
 package com.diceplanet.app.ui.auth
 
 import android.os.Bundle
@@ -17,8 +18,12 @@ import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.diceplanet.app.R
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 // หน้าสมัครสมาชิกของแอป Dice Planet
 class RegisterFragment : Fragment() {
@@ -41,9 +46,9 @@ class RegisterFragment : Fragment() {
     private var isPasswordVisible = false
     private var isConfirmPasswordVisible = false
 
-    // Firebase //
+    // Firebase
 
-    // ตัวเชื่อมต่อ Firebase Authentication ใช้สำหรับสร้างบัญชีผู้ใช้ใหม่
+    // ตัวเชื่อมต่อ Firebase Authentication
     private lateinit var auth: FirebaseAuth
 
     // URL ของ Firebase Realtime Database
@@ -266,7 +271,7 @@ class RegisterFragment : Fragment() {
                 return@setOnClickListener
             }
 
-            // ตรวจสอบรูปแบบ Email ว่าถูกต้องหรือไม่
+            // ตรวจสอบรูปแบบ Email
             if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
                 etEmail.error = "รูปแบบอีเมลไม่ถูกต้อง"
                 return@setOnClickListener
@@ -314,7 +319,7 @@ class RegisterFragment : Fragment() {
             // เพื่อป้องกันการกดสมัครซ้ำระหว่างกำลังบันทึกข้อมูล
             btnRegister.isEnabled = false
 
-            // ส่งข้อมูลไปยังฟังก์ชันสมัครสมาชิกด้วย Firebase
+            // ส่งข้อมูลไปสมัครสมาชิกด้วย Firebase
             registerWithFirebase(
                 name,
                 email,
@@ -338,28 +343,20 @@ class RegisterFragment : Fragment() {
         btnRegister: View
     ) {
 
-        // ส่ง Email และ Password ไปสร้างบัญชีใน Firebase Authentication
+        // สร้างบัญชีผู้ใช้ใน Firebase Authentication
         auth.createUserWithEmailAndPassword(
             email,
             password
         ).addOnCompleteListener { task ->
 
-            // ตรวจสอบว่าการสร้างบัญชีสำเร็จหรือไม่
             if (task.isSuccessful) {
 
-                // ดึง UID ของผู้ใช้ที่เพิ่งสมัครสมาชิก
-                // UID คือรหัสประจำตัวที่ Firebase สร้างให้ผู้ใช้แต่ละคน
+                // รับ UID ที่ Firebase สร้างให้ผู้ใช้
                 val uid = auth.currentUser?.uid
 
-                // ตรวจสอบว่าได้รับ UID หรือไม่
                 if (uid == null) {
-
-                    // เปิดปุ่มสมัครสมาชิกกลับมา
                     btnRegister.isEnabled = true
-
-                    // แจ้งเตือนหากไม่สามารถอ่าน UID ได้
                     showToast("ไม่สามารถอ่าน UID ของผู้ใช้ได้")
-
                     return@addOnCompleteListener
                 }
 
@@ -368,112 +365,95 @@ class RegisterFragment : Fragment() {
                     .getInstance(databaseUrl)
                     .reference
 
-                // เลือกตำแหน่ง users และเข้าไปยัง UID ของผู้ใช้
-                // ตัวอย่าง: users/abc123
+                // ตำแหน่งเก็บข้อมูลของผู้ใช้
+                // users/{uid}
                 val userRef = database
                     .child("users")
                     .child(uid)
 
-                // ==========================================
+                // กำหนดวันที่และเวลาที่สมัครสมาชิก
+                val createdAt = SimpleDateFormat(
+                    "yyyy-MM-dd'T'HH:mm:ss",
+                    Locale.getDefault()
+                ).format(Date())
+
+                // บันทึก Primary Key ของผู้ใช้
+                val saveID = userRef
+                    .child("ID_User")
+                    .setValue(uid)
+
+                // บันทึก Email
+                val saveEmail = userRef
+                    .child("E-mail")
+                    .setValue(email)
+
                 // บันทึก Username
-                // ==========================================
-
-                // บันทึกชื่อผู้ใช้ลงในตำแหน่ง users/{uid}/username
-                userRef.child("username")
+                val saveUsername = userRef
+                    .child("Username")
                     .setValue(name)
-                    .addOnCompleteListener { usernameTask ->
 
-                        // ตรวจสอบว่าบันทึก Username สำเร็จหรือไม่
-                        if (usernameTask.isSuccessful) {
+                // กำหนด Role เริ่มต้นเป็น Member
+                val saveRole = userRef
+                    .child("ID_Role")
+                    .setValue("Member")
 
-                            // ==========================================
-                            // บันทึก Email
-                            // ==========================================
+                // บันทึกวันที่สมัครสมาชิก
+                val saveCreatedAt = userRef
+                    .child("Created_At")
+                    .setValue(createdAt)
 
-                            // บันทึก Email ลงใน users/{uid}/email
-                            userRef.child("email")
-                                .setValue(email)
-                                .addOnCompleteListener { emailTask ->
+                // รอให้การบันทึกข้อมูลทั้ง 5 Field เสร็จสิ้น
+                Tasks.whenAll(
+                    saveID,
+                    saveEmail,
+                    saveUsername,
+                    saveRole,
+                    saveCreatedAt
+                ).addOnCompleteListener { saveTask ->
 
-                                    // ตรวจสอบว่าบันทึก Email สำเร็จหรือไม่
-                                    if (emailTask.isSuccessful) {
+                    // เปิดปุ่มสมัครสมาชิกกลับมา
+                    btnRegister.isEnabled = true
 
-                                        // กำหนด Role เริ่มต้น
-                                        // บันทึกลงในตำแหน่ง roles/{uid}
-                                        database.child("roles")
-                                            .child(uid)
-                                            .setValue("member")
-                                            .addOnCompleteListener { roleTask ->
+                    if (saveTask.isSuccessful) {
 
-                                                // เปิดปุ่มสมัครสมาชิกกลับมา
-                                                btnRegister.isEnabled = true
+                        // แจ้งว่าสมัครสมาชิกสำเร็จ
+                        showToast("สมัครสมาชิกสำเร็จ")
 
-                                                // ตรวจสอบว่าบันทึก Role สำเร็จหรือไม่
-                                                if (roleTask.isSuccessful) {
+                        // กลับไปหน้า Home
+                        // และป้องกันการย้อนกลับมาหน้า Register
+                        val navOptions =
+                            androidx.navigation.NavOptions.Builder()
+                                .setPopUpTo(
+                                    R.id.homeFragment,
+                                    false
+                                )
+                                .setLaunchSingleTop(true)
+                                .build()
 
-                                                    // แจ้งว่าสมัครสมาชิกสำเร็จ
-                                                    showToast("สมัครสมาชิกสำเร็จ")
+                        findNavController().navigate(
+                            R.id.homeFragment,
+                            null,
+                            navOptions
+                        )
 
-                                                    // สร้างตัวเลือกการเปลี่ยนหน้า
-                                                    // เพื่อกลับไป Home และไม่ให้ย้อนกลับมาหน้า Register
-                                                    val navOptions = androidx.navigation.NavOptions.Builder()
-                                                        .setPopUpTo(R.id.homeFragment, false)
-                                                        .setLaunchSingleTop(true)
-                                                        .build()
+                    } else {
 
-                                                    // เปลี่ยนไปหน้า Home
-                                                    findNavController().navigate(
-                                                        R.id.homeFragment,
-                                                        null,
-                                                        navOptions
-                                                    )
+                        // แจ้งเตือนเมื่อบันทึกข้อมูลไม่สำเร็จ
+                        val errorMessage =
+                            saveTask.exception?.localizedMessage
+                                ?: "ไม่สามารถบันทึกข้อมูลได้"
 
-                                                } else {
-
-                                                    // แจ้งเตือนเมื่อบันทึก Role ไม่สำเร็จ
-                                                    showToast(
-                                                        "บันทึกข้อมูลแล้ว แต่กำหนด Role ไม่สำเร็จ: " +
-                                                                (roleTask.exception?.localizedMessage
-                                                                    ?: "Unknown error")
-                                                    )
-                                                }
-                                            }
-
-                                    } else {
-
-                                        // เปิดปุ่มสมัครสมาชิกกลับมา
-                                        btnRegister.isEnabled = true
-
-                                        // แจ้งเตือนเมื่อบันทึก Email ไม่สำเร็จ
-                                        showToast(
-                                            "บันทึก Username แล้ว แต่บันทึก Email ไม่สำเร็จ: " +
-                                                    (emailTask.exception?.localizedMessage
-                                                        ?: "Unknown error")
-                                        )
-                                    }
-                                }
-
-                        } else {
-
-                            // เปิดปุ่มสมัครสมาชิกกลับมา
-                            btnRegister.isEnabled = true
-
-                            // แจ้งเตือนเมื่อบันทึก Username ไม่สำเร็จ
-                            showToast(
-                                "บันทึก Username ไม่สำเร็จ: " +
-                                        (usernameTask.exception?.localizedMessage
-                                            ?: "Unknown error")
-                            )
-                        }
+                        showToast(
+                            "สร้างบัญชีแล้ว แต่บันทึกข้อมูลไม่สำเร็จ: $errorMessage"
+                        )
                     }
+                }
 
             } else {
 
-                // เปิดปุ่มสมัครสมาชิกกลับมา
+                // สมัครสมาชิกไม่สำเร็จ
                 btnRegister.isEnabled = true
 
-                // รับข้อความ Error จาก Firebase
-                // ถ้าไม่มีข้อความ Error ให้ใช้ข้อความที่กำหนดไว้แทน
                 val errorMessage =
                     task.exception?.localizedMessage
                         ?: "ไม่สามารถสมัครสมาชิกได้"
@@ -483,7 +463,7 @@ class RegisterFragment : Fragment() {
         }
     }
 
-    // แสดงข้อความแจ้งเตือน //
+    // แสดงข้อความแจ้งเตือน
     private fun showToast(message: String) {
         context?.let {
             Toast.makeText(

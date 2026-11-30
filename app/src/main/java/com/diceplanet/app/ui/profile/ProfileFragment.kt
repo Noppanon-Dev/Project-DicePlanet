@@ -17,16 +17,20 @@ import com.google.firebase.database.FirebaseDatabase
 
 class ProfileFragment : Fragment() {
 
+    // Firebase Authentication
     private lateinit var auth: FirebaseAuth
 
+    // ตัวแปรสำหรับส่วน Login
     private lateinit var tvLoginTitle: TextView
     private lateinit var tvLoginDescription: TextView
     private lateinit var btnLogin: Button
     private lateinit var optionLogin: View
 
+    // URL ของ Firebase Realtime Database
     private val databaseUrl =
         "https://project-diceplanet-default-rtdb.asia-southeast1.firebasedatabase.app/"
 
+    // สร้างหน้าจอ Profile
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -39,14 +43,17 @@ class ProfileFragment : Fragment() {
         )
     }
 
+    // เริ่มทำงานหลังจากสร้างหน้าจอ Profile แล้ว
     override fun onViewCreated(
         view: View,
         savedInstanceState: Bundle?
     ) {
         super.onViewCreated(view, savedInstanceState)
 
+        // เชื่อมต่อ Firebase Authentication
         auth = FirebaseAuth.getInstance()
 
+        // เชื่อม TextView และปุ่มกับ XML
         tvLoginTitle =
             view.findViewById(R.id.tvLoginTitle)
 
@@ -124,69 +131,134 @@ class ProfileFragment : Fragment() {
         updateProfile()
     }
 
+    // ทำงานเมื่อกลับมาหน้า Profile
     override fun onResume() {
         super.onResume()
 
-        // ตรวจสอบสถานะอีกครั้งเมื่อกลับมาหน้า Profile
+        // ตรวจสอบสถานะอีกครั้ง
         if (::auth.isInitialized) {
             updateProfile()
         }
     }
 
-    // โหลดข้อมูลบัญชี
+    // โหลดข้อมูลบัญชีจาก Firebase
     private fun updateProfile() {
 
         val currentUser = auth.currentUser
 
+        // ถ้ายังไม่ได้ Login ให้แสดงหน้า Guest
         if (currentUser == null) {
-
-            // ยังไม่ได้ Login
             showGuestProfile()
             return
         }
 
-        // แสดงข้อมูลพื้นฐานระหว่างรอ Database
+        // แสดงข้อมูลระหว่างรอโหลด
         tvLoginTitle.text = "กำลังโหลดข้อมูล..."
+
         tvLoginDescription.text =
             currentUser.email ?: ""
 
         btnLogin.text = "ออกจากระบบ"
         optionLogin.visibility = View.GONE
 
-        val userRef = FirebaseDatabase
+        // เชื่อมต่อ Realtime Database
+        val database = FirebaseDatabase
             .getInstance(databaseUrl)
             .reference
+
+        // ตำแหน่งข้อมูลผู้ใช้
+        // users/{uid}
+        val userRef = database
             .child("users")
             .child(currentUser.uid)
 
+        // อ่านข้อมูลผู้ใช้
         userRef.get()
             .addOnSuccessListener { snapshot ->
 
-                if (!isAdded || auth.currentUser?.uid != currentUser.uid) {
+                // ตรวจสอบว่ายังอยู่หน้า Profile
+                // และยังเป็นบัญชีเดิมหรือไม่
+                if (!isAdded ||
+                    auth.currentUser?.uid != currentUser.uid
+                ) {
                     return@addOnSuccessListener
                 }
 
-                val username =
-                    snapshot.child("username")
-                        .getValue(String::class.java)
+                // อ่าน Username จาก Field ใหม่
+                val username = snapshot
+                    .child("Username")
+                    .getValue(String::class.java)
 
-                val email =
-                    snapshot.child("email")
-                        .getValue(String::class.java)
-                        ?: currentUser.email
-                        ?: ""
+                // อ่าน Email จาก Field ใหม่
+                val email = snapshot
+                    .child("E-mail")
+                    .getValue(String::class.java)
+                    ?: currentUser.email
+                    ?: ""
 
+                // อ่าน ID_Role ของผู้ใช้
+                val roleId = snapshot
+                    .child("ID_Role")
+                    .getValue(String::class.java)
+
+                // แสดง Username
                 tvLoginTitle.text =
                     username ?: "สมาชิก Dice Planet"
 
-                tvLoginDescription.text = email
+                // ถ้าไม่มี ID_Role ให้แสดงเฉพาะ Email
+                if (roleId.isNullOrEmpty()) {
+                    tvLoginDescription.text = email
+                    return@addOnSuccessListener
+                }
 
+                // ค้นหาชื่อ Role จาก roles/{ID_Role}
+                database.child("roles")
+                    .child(roleId)
+                    .child("Role_Name")
+                    .get()
+                    .addOnSuccessListener { roleSnapshot ->
+
+                        // ตรวจสอบบัญชีอีกครั้ง
+                        if (!isAdded ||
+                            auth.currentUser?.uid != currentUser.uid
+                        ) {
+                            return@addOnSuccessListener
+                        }
+
+                        // อ่านชื่อ Role
+                        val roleName = roleSnapshot
+                            .getValue(String::class.java)
+
+                        // แสดง Email และ Role
+                        tvLoginDescription.text =
+                            if (!roleName.isNullOrEmpty()) {
+                                "$email\n$roleName"
+                            } else {
+                                email
+                            }
+                    }
+                    .addOnFailureListener {
+
+                        // ถ้าอ่าน Role ไม่สำเร็จ
+                        // ยังสามารถแสดง Email ได้
+                        if (isAdded &&
+                            auth.currentUser?.uid == currentUser.uid
+                        ) {
+                            tvLoginDescription.text = email
+                        }
+                    }
             }
             .addOnFailureListener { error ->
 
-                if (!isAdded) return@addOnFailureListener
+                if (!isAdded ||
+                    auth.currentUser?.uid != currentUser.uid
+                ) {
+                    return@addOnFailureListener
+                }
 
+                // ถ้าโหลดข้อมูลไม่สำเร็จ
                 tvLoginTitle.text = "สมาชิก Dice Planet"
+
                 tvLoginDescription.text =
                     currentUser.email ?: ""
 
@@ -209,16 +281,18 @@ class ProfileFragment : Fragment() {
         optionLogin.visibility = View.VISIBLE
     }
 
-    // Logout
+    // ออกจากระบบ
     private fun logout() {
 
         auth.signOut()
 
+        // กลับไปแสดงหน้า Guest
         showGuestProfile()
 
         showToast("ออกจากระบบสำเร็จ")
     }
 
+    // แสดงข้อความแจ้งเตือน
     private fun showToast(message: String) {
         context?.let {
             Toast.makeText(

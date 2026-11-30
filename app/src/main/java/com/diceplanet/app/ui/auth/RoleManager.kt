@@ -6,16 +6,13 @@ import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 
-// ประเภท Role ของผู้ใช้งาน //
-
+// ประเภท Role ของผู้ใช้งาน
 enum class UserRole {
     GUEST,
     MEMBER,
     STAFF,
     UNKNOWN
 }
-
-// RoleManager //
 
 // Object สำหรับจัดการและตรวจสอบ Role ของผู้ใช้งาน
 object RoleManager {
@@ -25,83 +22,92 @@ object RoleManager {
         "https://project-diceplanet-default-rtdb.asia-southeast1.firebasedatabase.app/"
 
     // เชื่อมต่อกับ Firebase Authentication
-    // ใช้ตรวจสอบว่าปัจจุบันมีผู้ใช้งาน Login อยู่หรือไม่
     private val auth: FirebaseAuth
         get() = FirebaseAuth.getInstance()
 
     // เชื่อมต่อกับ Firebase Realtime Database
-    // ใช้สำหรับอ่านข้อมูล Role ของผู้ใช้งาน
     private val database
         get() = FirebaseDatabase
             .getInstance(DATABASE_URL)
             .reference
 
-    // อ่าน Role ของผู้ใช้งานปัจจุบัน //
-
-    fun getCurrentRole(
-        onResult: (UserRole) -> Unit
-    ) {
-
-        // ดึงข้อมูลผู้ใช้งานที่กำลัง Login อยู่จาก Firebase Authentication
-        val currentUser = auth.currentUser
+    // อ่าน Role ของผู้ใช้งานปัจจุบัน
+    fun getCurrentRole(onResult: (UserRole) -> Unit) {
 
         // ตรวจสอบว่ามีผู้ใช้งาน Login อยู่หรือไม่
+        val currentUser = auth.currentUser
+
+        // ถ้าไม่ได้ Login ให้เป็น Guest
         if (currentUser == null) {
-
-            // ถ้าไม่มีผู้ใช้งานที่ Login อยู่ ให้กำหนดเป็น Guest
             onResult(UserRole.GUEST)
-
-            // หยุดการทำงาน เพราะไม่จำเป็นต้องค้นหา Role ใน Database
             return
         }
 
-        // อ่าน Role จาก Firebase Realtime Database
-
-        database.child("roles")
+        // อ่านข้อมูล ID_Role จาก users/{uid}
+        database.child("users")
             .child(currentUser.uid)
-
-            // อ่านข้อมูลจาก Database เพียงครั้งเดียว
-            // เมื่ออ่านเสร็จ Firebase จะส่งผลลัพธ์กลับมา
+            .child("ID_Role")
             .addListenerForSingleValueEvent(
 
-                // สร้าง Listener เพื่อรอรับผลลัพธ์จาก Firebase
                 object : ValueEventListener {
 
-                    // ทำงานเมื่ออ่านข้อมูลจาก Database สำเร็จ
-                    override fun onDataChange(
-                        snapshot: DataSnapshot
-                    ) {
+                    // ทำงานเมื่ออ่าน ID_Role สำเร็จ
+                    override fun onDataChange(snapshot: DataSnapshot) {
 
-                        // ดึงข้อมูล Role จาก Firebase
-                        // และแปลงข้อมูลให้อยู่ในรูปแบบ String
-                        val role = snapshot.getValue(String::class.java)
+                        val roleId = snapshot.getValue(String::class.java)
 
-                        // ตรวจสอบข้อความ Role ที่ได้รับจาก Database
-                        // แล้วแปลงให้เป็นประเภท UserRole ของระบบ
-                        val userRole = when (role) {
-
-                            // ถ้าข้อมูลเป็น "member" ให้กำหนดเป็น MEMBER
-                            "member" -> UserRole.MEMBER
-
-                            // ถ้าข้อมูลเป็น "staff" ให้กำหนดเป็น STAFF
-                            "staff" -> UserRole.STAFF
-
-                            // ถ้าไม่มีข้อมูลหรือไม่ตรงกับเงื่อนไข
-                            // ให้กำหนดเป็น UNKNOWN
-                            else -> UserRole.UNKNOWN
+                        // ถ้าไม่มี ID_Role ให้เป็น UNKNOWN
+                        if (roleId.isNullOrEmpty()) {
+                            onResult(UserRole.UNKNOWN)
+                            return
                         }
 
-                        // ส่งผลลัพธ์ Role กลับไปยังส่วนที่เรียกใช้งาน
-                        onResult(userRole)
+                        // นำ ID_Role ไปค้นหา Role_Name
+                        database.child("roles")
+                            .child(roleId)
+                            .child("Role_Name")
+                            .addListenerForSingleValueEvent(
+
+                                object : ValueEventListener {
+
+                                    // ทำงานเมื่ออ่าน Role_Name สำเร็จ
+                                    override fun onDataChange(
+                                        roleSnapshot: DataSnapshot
+                                    ) {
+
+                                        // ดึงชื่อ Role จาก Database
+                                        val roleName =
+                                            roleSnapshot.getValue(String::class.java)
+
+                                        // แปลง Role_Name เป็น UserRole
+                                        val userRole = when (roleName) {
+
+                                            "Guest" -> UserRole.GUEST
+
+                                            "Member" -> UserRole.MEMBER
+
+                                            "Staff" -> UserRole.STAFF
+
+                                            // ถ้าไม่ตรงกับ Role ที่กำหนด
+                                            else -> UserRole.UNKNOWN
+                                        }
+
+                                        // ส่งผลลัพธ์กลับไปยัง MainActivity
+                                        onResult(userRole)
+                                    }
+
+                                    // ไม่สามารถอ่าน Role_Name ได้
+                                    override fun onCancelled(
+                                        error: DatabaseError
+                                    ) {
+                                        onResult(UserRole.UNKNOWN)
+                                    }
+                                }
+                            )
                     }
 
-                    // ทำงานเมื่อ Firebase ไม่สามารถอ่านข้อมูลได้
-                    override fun onCancelled(
-                        error: DatabaseError
-                    ) {
-
-                        // ส่งผลลัพธ์ UNKNOWN กลับไป
-                        // เนื่องจากไม่สามารถตรวจสอบ Role ได้
+                    // ไม่สามารถอ่าน ID_Role ได้
+                    override fun onCancelled(error: DatabaseError) {
                         onResult(UserRole.UNKNOWN)
                     }
                 }
