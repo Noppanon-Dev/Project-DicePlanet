@@ -39,33 +39,23 @@ class MainActivity : AppCompatActivity() {
                 R.id.nav_host_fragment
             ) as NavHostFragment
 
-        // เชื่อมต่อ NavController เพื่อควบคุมการเปลี่ยนหน้า
+        // เชื่อมต่อ NavController
         navController = navHostFragment.navController
 
-        // เชื่อมต่อ Bottom Navigation จาก Layout
-        bottomNavigation = findViewById(R.id.bottom_navigation)
+        // เชื่อมต่อ Bottom Navigation
+        bottomNavigation =
+            findViewById(R.id.bottom_navigation)
 
         // ==========================================
         // Bottom Navigation
         // ==========================================
 
-        // ตรวจสอบเมื่อผู้ใช้กดเลือกเมนูด้านล่าง
         bottomNavigation.setOnItemSelectedListener { item ->
 
             when (item.itemId) {
 
                 R.id.homeFragment -> {
-                    navController.navigate(
-                        R.id.homeFragment,
-                        null,
-                        NavOptions.Builder()
-                            .setPopUpTo(
-                                R.id.homeFragment,
-                                true
-                            )
-                            .setLaunchSingleTop(true)
-                            .build()
-                    )
+                    openHomeByRole()
                     true
                 }
 
@@ -75,12 +65,16 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 R.id.bookingFragment -> {
-                    openProtectedDestination(R.id.bookingFragment)
+                    openProtectedDestination(
+                        R.id.bookingFragment
+                    )
                     true
                 }
 
                 R.id.memberFragment -> {
-                    openProtectedDestination(R.id.memberFragment)
+                    openProtectedDestination(
+                        R.id.memberFragment
+                    )
                     true
                 }
 
@@ -89,28 +83,34 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
 
-             else -> false
+                else -> false
             }
         }
 
-        // ตรวจสอบ Destination เมื่อมีการเปลี่ยนหน้า
+        // ==========================================
+        // ตรวจสอบ Destination เมื่อเปลี่ยนหน้า
+        // ==========================================
 
-        navController.addOnDestinationChangedListener { _, destination, _ ->
+        navController.addOnDestinationChangedListener {
+                _, destination, _ ->
 
             // ซ่อน Bottom Navigation ในหน้า Login และ Register
-            if (
-                destination.id == R.id.loginFragment ||
-                destination.id == R.id.registerFragment
-            ) {
-                bottomNavigation.visibility = View.GONE
-            } else {
-                bottomNavigation.visibility = View.VISIBLE
-            }
+            bottomNavigation.visibility =
+                if (
+                    destination.id == R.id.loginFragment ||
+                    destination.id == R.id.registerFragment
+                ) {
+                    View.GONE
+                } else {
+                    View.VISIBLE
+                }
 
-            // กำหนดสถานะเมนูให้ตรงกับหน้าที่กำลังเปิดอยู่
+            // กำหนดเมนูที่เลือกตามหน้าปัจจุบัน
             when (destination.id) {
 
-                R.id.homeFragment -> {
+                R.id.homeFragment,
+                R.id.staffHomeFragment -> {
+
                     bottomNavigation.menu
                         .findItem(R.id.homeFragment)
                         .isChecked = true
@@ -118,6 +118,7 @@ class MainActivity : AppCompatActivity() {
 
                 R.id.boardgameFragment,
                 R.id.boardgameDetailFragment -> {
+
                     bottomNavigation.menu
                         .findItem(R.id.boardgameFragment)
                         .isChecked = true
@@ -129,6 +130,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.booking1_3Fragment,
                 R.id.booking1_4Fragment,
                 R.id.booking1_5Fragment -> {
+
                     bottomNavigation.menu
                         .findItem(R.id.bookingFragment)
                         .isChecked = true
@@ -136,12 +138,14 @@ class MainActivity : AppCompatActivity() {
 
                 R.id.memberFragment,
                 R.id.privilegeFragment -> {
+
                     bottomNavigation.menu
                         .findItem(R.id.memberFragment)
                         .isChecked = true
                 }
 
                 R.id.profileFragment -> {
+
                     bottomNavigation.menu
                         .findItem(R.id.profileFragment)
                         .isChecked = true
@@ -150,14 +154,62 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // เปลี่ยนหน้าแบบปกติ
+    // ==========================================
+    // เปิดหน้า Home ตาม Role
+    // ==========================================
 
-    // รับ ID ของหน้าที่ต้องการเปิด แล้วสั่งให้ NavController เปลี่ยนหน้า
+    private fun openHomeByRole() {
+
+        RoleManager.getCurrentRole { role ->
+
+            if (isFinishing || isDestroyed) {
+                return@getCurrentRole
+            }
+
+            when (role) {
+
+                UserRole.GUEST,
+                UserRole.MEMBER -> {
+                    navigateTo(R.id.homeFragment)
+                }
+
+                UserRole.STAFF -> {
+                    navigateTo(R.id.staffHomeFragment)
+                }
+
+                UserRole.UNKNOWN -> {
+
+                    Toast.makeText(
+                        this,
+                        "ไม่สามารถตรวจสอบสิทธิ์ผู้ใช้ได้",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    // ==========================================
+    // เปลี่ยนหน้าแบบปกติ
+    // ==========================================
+
     private fun navigateTo(destinationId: Int) {
 
         // ตรวจสอบว่าปัจจุบันอยู่หน้าเดิมหรือไม่
-        // ถ้าอยู่หน้าเดิมแล้ว ไม่ต้องเปลี่ยนหน้าอีก
         if (navController.currentDestination?.id == destinationId) {
+            return
+        }
+
+        // ตรวจสอบว่าปลายทางมีอยู่ใน Navigation Graph
+        val destination =
+            navController.graph.findNode(destinationId)
+
+        if (destination == null) {
+            Toast.makeText(
+                this,
+                "ไม่พบหน้าที่ต้องการเปิด",
+                Toast.LENGTH_SHORT
+            ).show()
             return
         }
 
@@ -171,48 +223,38 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    // ตรวจสอบสิทธิ์ผู้ใช้จาก Firebase
+    // ==========================================
+    // ตรวจสอบสิทธิ์ก่อนเข้า Booking และ Member
+    // ==========================================
 
-    // ตรวจสอบ Role ก่อนอนุญาตให้เข้า Booking หรือ Member
-    private fun openProtectedDestination(destinationId: Int) {
+    private fun openProtectedDestination(
+        destinationId: Int
+    ) {
 
-        // เรียก RoleManager ให้ตรวจสอบ Role ของผู้ใช้จาก Firebase
         RoleManager.getCurrentRole { role ->
 
-            // ตรวจสอบว่า Activity ยังทำงานอยู่หรือไม่
             if (isFinishing || isDestroyed) {
                 return@getCurrentRole
             }
 
-            // ตรวจสอบผลลัพธ์ Role ที่ได้รับกลับมาจาก RoleManager
             when (role) {
 
-                // กรณีผู้ใช้ยังไม่ได้ Login
+                // ผู้ใช้ Guest ต้องเข้าสู่ระบบก่อน
                 UserRole.GUEST -> {
 
-                    // ถ้ายังไม่ได้อยู่หน้า Login ให้เปลี่ยนไปหน้า Login
-                    if (navController.currentDestination?.id != R.id.loginFragment) {
-                        navController.navigate(
-                            R.id.loginFragment,
-                            null,
-                            NavOptions.Builder()
-                                .setLaunchSingleTop(true)
-                                .build()
-                        )
-                    }
+                    navigateTo(R.id.loginFragment)
                 }
 
-                // กรณีเป็น Member หรือ Staff
-                // อนุญาตให้เข้า Booking และ Member ได้
+                // Member และ Staff สามารถเข้าใช้งานได้
                 UserRole.MEMBER,
                 UserRole.STAFF -> {
+
                     navigateTo(destinationId)
                 }
 
-                // กรณีไม่สามารถตรวจสอบ Role ได้
+                // ไม่สามารถตรวจสอบสิทธิ์
                 UserRole.UNKNOWN -> {
 
-                    // แจ้งเตือนผู้ใช้และไม่อนุญาตให้เข้าไปยังหน้าปลายทาง
                     Toast.makeText(
                         this,
                         "ไม่สามารถตรวจสอบสิทธิ์ผู้ใช้ได้",
