@@ -11,6 +11,8 @@ import androidx.navigation.fragment.findNavController
 import com.diceplanet.app.R
 import com.diceplanet.app.ui.boardgame.BoardGame
 import com.diceplanet.app.ui.boardgame.BoardGameData
+import com.diceplanet.app.ui.auth.RoleManager
+import com.diceplanet.app.ui.auth.UserRole
 
 // Fragment สำหรับหน้า Home
 class HomeFragment : Fragment() {
@@ -34,6 +36,21 @@ class HomeFragment : Fragment() {
     ) {
         super.onViewCreated(view, savedInstanceState)
 
+        RoleManager.getCurrentRole { role ->
+
+            if (!isAdded) return@getCurrentRole
+
+            if (role == UserRole.STAFF) {
+
+                if (findNavController()
+                        .currentDestination?.id == R.id.homeFragment) {
+
+                    findNavController().navigate(
+                        R.id.staffHomeFragment
+                    )
+                }
+            }
+        }
         // =========================
         // Login
         // =========================
