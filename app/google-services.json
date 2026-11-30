@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "403110881964",
+    "firebase_url": "https://project-diceplanet-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "project-diceplanet",
+    "storage_bucket": "project-diceplanet.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:403110881964:android:5e269ec14bc26f1e1f4d09",
+        "android_client_info": {
+          "package_name": "com.diceplanet.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5IrcX9XowCkWEbRmopPSU9pNP2wAFiDY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
