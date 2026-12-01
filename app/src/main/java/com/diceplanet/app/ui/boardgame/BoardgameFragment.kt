@@ -12,12 +12,17 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
+import android.widget.Toast
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.diceplanet.app.R
-import androidx.core.view.isVisible
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
 
 class BoardgameFragment : Fragment() {
 
@@ -32,82 +37,64 @@ class BoardgameFragment : Fragment() {
     private lateinit var tvCategoryFilter: TextView
     private lateinit var boardgameAdapter: BoardgameAdapter
 
-
-    // =========================
-    // Filter UI
-    // =========================
-
     private lateinit var categoryFilterContainer: LinearLayout
     private lateinit var categoryCheckboxContainer: LinearLayout
     private lateinit var tvClearCategory: TextView
     private lateinit var tvApplyCategory: TextView
 
+    // =========================
+    // Data
+    // =========================
 
-    // =========================
-    // หมวดหมู่ที่เลือก
-    // =========================
+    private val gameList = mutableListOf<BoardGame>()
 
     private val selectedCategories =
         mutableSetOf<String>()
 
-
-    // =========================
-    // หมวดหมู่หลัก
-    // =========================
-
-    private val allCategories = listOf(
-        "Abstract",
-        "Action",
-        "Adventure",
-        "Animals",
-        "Bluffing",
-        "Card Game",
-        "City Building",
-        "Civilization",
-        "Deduction",
-        "Dice",
-        "Educational",
-        "Economic",
-        "Engine Building",
-        "Exploration",
-        "Family",
-        "Fantasy",
-        "Fighting",
-        "Hand Management",
-        "Horror",
-        "Humor",
-        "Medieval",
-        "Mystery",
-        "Mythology",
-        "Negotiation",
-        "Party Game",
-        "Political",
-        "Puzzle",
-        "Racing",
-        "Role Playing",
-        "Science Fiction",
-        "Set Collection",
-        "Social Deduction",
-        "Solo",
-        "Sports",
-        "Storytelling",
-        "Strategy",
-        "Survival",
-        "Travel",
-        "Warfare",
-        "Word Game"
-    )
-
-
-    // =========================
-    // รูปแบบการเรียง
-    // =========================
+    private val genreMap =
+        mutableMapOf<String, String>()
 
     private var currentSort = "ความนิยม"
 
+    // =========================
+    // Firebase
+    // =========================
+
+    private val database by lazy {
+        FirebaseDatabase.getInstance(
+            "https://project-diceplanet-default-rtdb.asia-southeast1.firebasedatabase.app/"
+        ).reference
+    }
 
     // =========================
-    // สร้าง View
+    // รูปภาพใน Drawable
+    // =========================
+
+    private val gameImages = mapOf(
+        "BG001" to R.drawable.dixit,
+        "BG002" to R.drawable.catan,
+        "BG003" to R.drawable.azul,
+        "BG004" to R.drawable.wingspan,
+        "BG005" to R.drawable.ticket_to_ride,
+        "BG006" to R.drawable.pandemic,
+        "BG007" to R.drawable.carcassonne,
+        "BG008" to R.drawable.seven_wonders,
+        "BG009" to R.drawable.splendor,
+        "BG010" to R.drawable.terraforming_mars,
+        "BG011" to R.drawable.codenames,
+        "BG012" to R.drawable.sushi_go,
+        "BG013" to R.drawable.king_of_tokyo,
+        "BG014" to R.drawable.root,
+        "BG015" to R.drawable.quacks_of_quedlinburg,
+        "BG016" to R.drawable.everdell,
+        "BG017" to R.drawable.dune_imperium,
+        "BG018" to R.drawable.werewolf,
+        "BG019" to R.drawable.uno,
+        "BG020" to R.drawable.gloomhaven
+    )
+
+    // =========================
+    // Create View
     // =========================
 
     override fun onCreateView(
@@ -115,7 +102,6 @@ class BoardgameFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-
         return inflater.inflate(
             R.layout.fragment_boardgame,
             container,
@@ -123,9 +109,8 @@ class BoardgameFragment : Fragment() {
         )
     }
 
-
     // =========================
-    // หลังสร้าง View
+    // View Created
     // =========================
 
     @SuppressLint("SetTextI18n")
@@ -133,138 +118,60 @@ class BoardgameFragment : Fragment() {
         view: View,
         savedInstanceState: Bundle?
     ) {
-
-        super.onViewCreated(
-            view,
-            savedInstanceState
-        )
-
-
-        // =========================
-        // เชื่อม View
-        // =========================
+        super.onViewCreated(view, savedInstanceState)
 
         recyclerBoardgame =
-            view.findViewById(
-                R.id.recyclerBoardgame
-            )
+            view.findViewById(R.id.recyclerBoardgame)
 
         etSearch =
-            view.findViewById(
-                R.id.etSearch
-            )
+            view.findViewById(R.id.etSearch)
 
         tvGameCount =
-            view.findViewById(
-                R.id.tvGameCount
-            )
+            view.findViewById(R.id.tvGameCount)
 
         tvSort =
-            view.findViewById(
-                R.id.tvSort
-            )
+            view.findViewById(R.id.tvSort)
 
         tvCategoryFilter =
-            view.findViewById(
-                R.id.tvCategoryFilter
-            )
+            view.findViewById(R.id.tvCategoryFilter)
 
         categoryFilterContainer =
-            view.findViewById(
-                R.id.categoryFilterContainer
-            )
+            view.findViewById(R.id.categoryFilterContainer)
 
         categoryCheckboxContainer =
-            view.findViewById(
-                R.id.categoryCheckboxContainer
-            )
+            view.findViewById(R.id.categoryCheckboxContainer)
 
         tvClearCategory =
-            view.findViewById(
-                R.id.tvClearCategory
-            )
+            view.findViewById(R.id.tvClearCategory)
 
         tvApplyCategory =
-            view.findViewById(
-                R.id.tvApplyCategory
-            )
-
+            view.findViewById(R.id.tvApplyCategory)
 
         // =========================
         // RecyclerView
         // =========================
 
         recyclerBoardgame.layoutManager =
-            LinearLayoutManager(
-                requireContext()
-            )
-
-
-        // =========================
-        // รับ Category จากหน้า Home
-        // =========================
-
-        val categoryFromHome =
-            arguments?.getString(
-                "category"
-            )
-
-        if (!categoryFromHome.isNullOrEmpty()) {
-
-            selectedCategories.add(
-                categoryFromHome
-            )
-        }
-
-
-        // =========================
-        // ข้อมูลเกม
-        // =========================
-
-        val gameList =
-            BoardGameData.gameList
-
-
-        // =========================
-        // Adapter
-        // =========================
+            LinearLayoutManager(requireContext())
 
         boardgameAdapter =
-            BoardgameAdapter(gameList) { game ->
+            BoardgameAdapter(emptyList()) { game ->
 
-                val bundle =
-                    Bundle().apply {
+                val bundle = Bundle().apply {
 
-                        putString(
-                            "name",
-                            game.name
-                        )
+                    putString("idGame", game.idGame)
+                    putString("name", game.name)
 
-                        putStringArray(
-                            "categories",
-                            game.categories.toTypedArray()
-                        )
+                    putStringArray(
+                        "categories",
+                        game.categories.toTypedArray()
+                    )
 
-                        putString(
-                            "players",
-                            game.players
-                        )
-
-                        putString(
-                            "playTime",
-                            game.playTime
-                        )
-
-                        putString(
-                            "description",
-                            game.description
-                        )
-
-                        putInt(
-                            "imageResId",
-                            game.imageResId
-                        )
-                    }
+                    putString("players", game.players)
+                    putString("playTime", game.playTime)
+                    putString("description", game.description)
+                    putInt("imageResId", game.imageResId)
+                }
 
                 findNavController().navigate(
                     R.id.boardgameDetailFragment,
@@ -272,139 +179,92 @@ class BoardgameFragment : Fragment() {
                 )
             }
 
-
         recyclerBoardgame.adapter =
             boardgameAdapter
 
-
         // =========================
-        // สร้าง Checkbox
-        // =========================
-
-        setupCategoryCheckboxes()
-
-
-        // =========================
-        // แสดงเกมตอนเริ่ม
+        // Category จากหน้า Home
         // =========================
 
-        updateGameList(gameList)
+        val categoryFromHome =
+            arguments?.getString("category")
 
+        if (!categoryFromHome.isNullOrEmpty()) {
+            selectedCategories.add(categoryFromHome)
+        }
 
         // =========================
-        // ปุ่ม Filter
+        // Filter UI
         // =========================
 
         tvCategoryFilter.setOnClickListener {
 
-            if (
-                categoryFilterContainer.isVisible
-            ) {
-
-                categoryFilterContainer.visibility =
+            categoryFilterContainer.visibility =
+                if (categoryFilterContainer.isVisible) {
                     View.GONE
-
-            } else {
-
-                categoryFilterContainer.visibility =
+                } else {
                     View.VISIBLE
-            }
+                }
         }
-
-
-        // =========================
-        // ล้าง Category
-        // =========================
 
         tvClearCategory.setOnClickListener {
 
             selectedCategories.clear()
 
-
             for (
             i in 0 until
                     categoryCheckboxContainer.childCount
             ) {
-
                 val checkBox =
-                    categoryCheckboxContainer
-                        .getChildAt(i) as CheckBox
+                    categoryCheckboxContainer.getChildAt(i)
+                            as CheckBox
 
-                checkBox.isChecked =
-                    false
+                checkBox.isChecked = false
             }
 
-
-            updateGameList(gameList)
+            updateGameList()
         }
-
-
-        // =========================
-        // เสร็จสิ้น
-        // =========================
 
         tvApplyCategory.setOnClickListener {
 
-            updateGameList(gameList)
+            updateGameList()
 
             categoryFilterContainer.visibility =
                 View.GONE
         }
 
-
         // =========================
-        // ระบบ Sort
+        // Sort
         // =========================
 
         tvSort.setOnClickListener {
 
-            val popup =
-                PopupMenu(
-                    requireContext(),
-                    tvSort
-                )
-
-
-            popup.menu.add(
-                "ความนิยม"
+            val popup = PopupMenu(
+                requireContext(),
+                tvSort
             )
 
-            popup.menu.add(
-                "A-Z"
-            )
-
-            popup.menu.add(
-                "Z-A"
-            )
-
-            popup.menu.add(
-                "มาใหม่"
-            )
-
+            popup.menu.add("ความนิยม")
+            popup.menu.add("A-Z")
+            popup.menu.add("Z-A")
+            popup.menu.add("มาใหม่")
 
             popup.setOnMenuItemClickListener { item ->
 
-                currentSort =
-                    item.title.toString()
+                currentSort = item.title.toString()
 
-                tvSort.text =
-                    "${currentSort}  ▾"
+                tvSort.text = "$currentSort  ▾"
 
-
-                updateGameList(
-                    gameList
-                )
+                updateGameList()
 
                 true
             }
 
-
             popup.show()
         }
 
-
         // =========================
-        // ระบบ Search
+        // Search
         // =========================
 
         etSearch.addTextChangedListener(
@@ -416,9 +276,7 @@ class BoardgameFragment : Fragment() {
                     start: Int,
                     count: Int,
                     after: Int
-                ) {
-                }
-
+                ) {}
 
                 override fun onTextChanged(
                     s: CharSequence?,
@@ -426,126 +284,252 @@ class BoardgameFragment : Fragment() {
                     before: Int,
                     count: Int
                 ) {
-
-                    updateGameList(
-                        gameList
-                    )
+                    updateGameList()
                 }
-
 
                 override fun afterTextChanged(
                     s: Editable?
-                ) {
-                }
+                ) {}
             }
         )
+
+        // =========================
+        // Load Firebase
+        // =========================
+
+        loadGenres()
     }
 
+    // =========================
+    // LOAD GENRES
+    // =========================
+
+    private fun loadGenres() {
+
+        database.child("genres")
+            .addListenerForSingleValueEvent(
+
+                object : ValueEventListener {
+
+                    override fun onDataChange(
+                        snapshot: DataSnapshot
+                    ) {
+
+                        genreMap.clear()
+
+                        for (genreSnapshot in snapshot.children) {
+
+                            val id =
+                                genreSnapshot.child("ID_Genre")
+                                    .getValue(String::class.java)
+                                    ?: genreSnapshot.key
+                                    ?: continue
+
+                            val name =
+                                genreSnapshot.child("Genre_Name")
+                                    .getValue(String::class.java)
+                                    ?: continue
+
+                            genreMap[id] = name
+                        }
+
+                        if (genreMap.isEmpty()) {
+                            showError("ไม่พบข้อมูลประเภทเกม")
+                            return
+                        }
+
+                        setupCategoryCheckboxes()
+
+                        loadBoardGames()
+                    }
+
+                    override fun onCancelled(
+                        error: DatabaseError
+                    ) {
+                        showError(
+                            "โหลดประเภทเกมไม่สำเร็จ: ${error.message}"
+                        )
+                    }
+                }
+            )
+    }
 
     // =========================
-    // สร้าง Checkbox หมวดหมู่
+    // LOAD BOARD GAMES
+    // =========================
+
+    private fun loadBoardGames() {
+
+        database.child("boardgames")
+            .addListenerForSingleValueEvent(
+
+                object : ValueEventListener {
+
+                    override fun onDataChange(
+                        snapshot: DataSnapshot
+                    ) {
+
+                        gameList.clear()
+
+                        for (gameSnapshot in snapshot.children) {
+
+                            val idGame =
+                                gameSnapshot.child("ID_Game")
+                                    .getValue(String::class.java)
+                                    ?: gameSnapshot.key
+                                    ?: continue
+
+                            val name =
+                                gameSnapshot.child("Game_Name")
+                                    .getValue(String::class.java)
+                                    ?: continue
+
+                            val description =
+                                gameSnapshot.child("Description")
+                                    .getValue(String::class.java)
+                                    ?: ""
+
+                            val playTime =
+                                gameSnapshot.child("Play_Time")
+                                    .getValue(String::class.java)
+                                    ?: ""
+
+                            val minPlayers =
+                                (gameSnapshot.child("Player_Min").value
+                                        as? Number)?.toInt() ?: 0
+
+                            val maxPlayers =
+                                (gameSnapshot.child("Player_Max").value
+                                        as? Number)?.toInt() ?: 0
+
+                            val popularity =
+                                (gameSnapshot.child("Popularity").value
+                                        as? Number)?.toDouble() ?: 0.0
+
+                            val isNew =
+                                gameSnapshot.child("Is_New")
+                                    .getValue(Boolean::class.java)
+                                    ?: false
+
+                            // Genres: ["G15", "G27", ...]
+
+                            val genreIds =
+                                gameSnapshot.child("Genres")
+                                    .children
+                                    .mapNotNull {
+                                        it.getValue(String::class.java)
+                                    }
+
+                            // แปลง Genre ID เป็นชื่อประเภท
+
+                            val categories =
+                                genreIds.mapNotNull { genreId ->
+                                    genreMap[genreId]
+                                }
+
+                            val game = BoardGame(
+
+                                idGame = idGame,
+
+                                name = name,
+
+                                categories = categories,
+
+                                players = "$minPlayers–$maxPlayers คน",
+
+                                playTime = playTime,
+
+                                description = description,
+
+                                imageResId =
+                                    gameImages[idGame] ?: 0,
+
+                                popularity = popularity,
+
+                                isNew = isNew
+                            )
+
+                            gameList.add(game)
+                        }
+
+                        updateGameList()
+                    }
+
+                    override fun onCancelled(
+                        error: DatabaseError
+                    ) {
+                        showError(
+                            "โหลดข้อมูลเกมไม่สำเร็จ: ${error.message}"
+                        )
+                    }
+                }
+            )
+    }
+
+    // =========================
+    // SETUP CATEGORY CHECKBOXES
     // =========================
 
     private fun setupCategoryCheckboxes() {
 
-        categoryCheckboxContainer
-            .removeAllViews()
+        categoryCheckboxContainer.removeAllViews()
 
+        val allCategories =
+            genreMap.values.sorted()
 
-        for (
-        category in allCategories
-        ) {
+        for (category in allCategories) {
 
             val checkBox =
-                CheckBox(
-                    requireContext()
-                )
+                CheckBox(requireContext())
 
+            checkBox.text = category
+            checkBox.textSize = 13f
 
-            checkBox.text =
-                category
-
-            checkBox.textSize =
-                13f
-
-
-            // ถ้ามาจาก Home
-            // ให้ Checkbox ถูกเลือกไว้
             checkBox.isChecked =
-                selectedCategories
-                    .contains(category)
+                selectedCategories.contains(category)
 
-
-            checkBox.setOnCheckedChangeListener {
-                    _,
-                    isChecked ->
+            checkBox.setOnCheckedChangeListener { _, isChecked ->
 
                 if (isChecked) {
-
-                    selectedCategories.add(
-                        category
-                    )
-
+                    selectedCategories.add(category)
                 } else {
-
-                    selectedCategories.remove(
-                        category
-                    )
+                    selectedCategories.remove(category)
                 }
             }
 
-
-            // ระยะห่างแต่ละ Checkbox
             val params =
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
 
+            params.marginEnd = 8
 
-            params.marginEnd =
-                8
+            checkBox.layoutParams = params
 
-
-            checkBox.layoutParams =
-                params
-
-
-            categoryCheckboxContainer.addView(
-                checkBox
-            )
+            categoryCheckboxContainer.addView(checkBox)
         }
     }
 
-
     // =========================
-    // กรอง + เรียงเกม
+    // FILTER + SORT
     // =========================
 
     @SuppressLint("SetTextI18n")
-    private fun updateGameList(
-        gameList: List<BoardGame>
-    ) {
+    private fun updateGameList() {
 
-        // =========================
-        // Search
-        // =========================
+        if (!::boardgameAdapter.isInitialized) {
+            return
+        }
 
         val keyword =
-            etSearch.text
-                .toString()
-                .trim()
+            etSearch.text.toString().trim()
 
-
-        // =========================
-        // Filter
-        // =========================
+        // Search + Category
 
         val filteredList =
             gameList.filter { game ->
 
-
-                // Search
                 val matchSearch =
                     keyword.isEmpty() ||
                             game.name.contains(
@@ -553,88 +537,66 @@ class BoardgameFragment : Fragment() {
                                 ignoreCase = true
                             )
 
-
-                // Category แบบ AND
                 val matchCategory =
                     selectedCategories.isEmpty() ||
-                            selectedCategories.all {
-                                    category ->
-
-                                game.categories
-                                    .contains(
-                                        category
-                                    )
+                            selectedCategories.all { category ->
+                                game.categories.contains(category)
                             }
 
-
-                // Search และ Category
-                matchSearch &&
-                        matchCategory
+                matchSearch && matchCategory
             }
 
-
-        // =========================
         // Sort
-        // =========================
 
         val sortedList =
             when (currentSort) {
 
-                // ความนิยม
                 "ความนิยม" ->
+                    filteredList.sortedByDescending {
+                        it.popularity
+                    }
 
-                    filteredList
-                        .sortedByDescending {
-                            it.popularity
-                        }
-
-
-                // A-Z
                 "A-Z" ->
+                    filteredList.sortedBy {
+                        it.name
+                    }
 
-                    filteredList
-                        .sortedBy {
-                            it.name
-                        }
-
-
-                // Z-A
                 "Z-A" ->
+                    filteredList.sortedByDescending {
+                        it.name
+                    }
 
-                    filteredList
-                        .sortedByDescending {
-                            it.name
-                        }
-
-
-                // มาใหม่
                 "มาใหม่" ->
-
-                    filteredList
-                        .sortedByDescending {
-                            it.isNew
-                        }
-
+                    filteredList.sortedByDescending {
+                        it.isNew
+                    }
 
                 else ->
                     filteredList
             }
 
+        // Update RecyclerView
 
-        // =========================
-        // อัปเดตรายการ
-        // =========================
+        boardgameAdapter.updateList(sortedList)
 
-        boardgameAdapter.updateList(
-            sortedList
-        )
-
-
-        // =========================
-        // จำนวนเกม
-        // =========================
+        // Game Count
 
         tvGameCount.text =
             "ทั้งหมด ${sortedList.size} เกม"
+    }
+
+    // =========================
+    // ERROR
+    // =========================
+
+    private fun showError(message: String) {
+
+        if (!isAdded) return
+
+        Toast.makeText(
+            requireContext(),
+            message,
+            Toast.LENGTH_LONG
+        ).show()
     }
 }

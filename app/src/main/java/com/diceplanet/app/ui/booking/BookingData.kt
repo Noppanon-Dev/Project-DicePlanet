@@ -5,7 +5,7 @@ data class BookingData(
     val selectedDate: String,
     val startTime: String,
     val endTime: String,
-    val selectedTable: String,
+    val selectedTable: List<String>,
     val playerCount: Int,
     val gameName: String,
     val contactName: String,

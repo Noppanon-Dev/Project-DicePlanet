@@ -23,7 +23,7 @@ object BookingManager {
         selectedDate: String,
         startTime: String,
         endTime: String,
-        selectedTable: String,
+        selectedTable: List<String>,
         playerCount: Int,
         gameName: String,
         contactName: String,

@@ -1,3 +1,4 @@
+
 package com.diceplanet.app.ui.booking
 
 import android.annotation.SuppressLint
@@ -94,7 +95,7 @@ class BookingFragment : Fragment() {
     // SHOW BOOKING
     // =========================
 
-    @SuppressLint("UseKtx", "SetTextI18n")
+    @SuppressLint("SetTextI18n")
     private fun showCurrentBooking(
         filter: String = "ทั้งหมด"
     ) {
@@ -224,11 +225,7 @@ class BookingFragment : Fragment() {
             }
 
         tvBookingTable.text =
-            if (filteredBooking.selectedTable.startsWith("A")) {
-                "ชั้น 1 - ${filteredBooking.selectedTable}"
-            } else {
-                "ชั้น 2 - ${filteredBooking.selectedTable}"
-            }
+            "โต๊ะ: ${formatSelectedTables(filteredBooking.selectedTable)}"
 
         tvBookingGame.text =
             "เกม: ${filteredBooking.gameName}"
@@ -259,6 +256,21 @@ class BookingFragment : Fragment() {
         bookingContainer.addView(
             bookingView
         )
+    }
+
+    // =========================
+    // FORMAT SELECTED TABLES
+    // =========================
+
+    private fun formatSelectedTables(
+        tables: List<String>
+    ): String {
+
+        return if (tables.isEmpty()) {
+            "-"
+        } else {
+            tables.joinToString(" + ")
+        }
     }
 
     // =========================
@@ -358,11 +370,7 @@ class BookingFragment : Fragment() {
             }
 
         tvDialogTable.text =
-            if (booking.selectedTable.startsWith("A")) {
-                "ชั้น 1 - ${booking.selectedTable}"
-            } else {
-                "ชั้น 2 - ${booking.selectedTable}"
-            }
+            "โต๊ะ: ${formatSelectedTables(booking.selectedTable)}"
 
         tvDialogPlayers.text =
             "${booking.playerCount} คน"

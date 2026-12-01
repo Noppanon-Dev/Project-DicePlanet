@@ -19,6 +19,7 @@ class Booking1_4Fragment : Fragment() {
     private var startTime = ""
     private var endTime = ""
     private var selectedTable = ""
+    private var selectedTables = arrayListOf<String>()
     private var playerCount = 0
     private var gameName = ""
     private var playMode = "hourly"
@@ -52,6 +53,19 @@ class Booking1_4Fragment : Fragment() {
 
         selectedTable =
             arguments?.getString("selectedTable") ?: ""
+
+        selectedTables =
+            arguments?.getStringArrayList("selectedTables")
+                ?: arrayListOf()
+
+        if (selectedTables.isEmpty() && selectedTable.isNotEmpty()) {
+            selectedTables = ArrayList(
+                selectedTable
+                    .split("+")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+            )
+        }
 
         playMode =
             arguments?.getString("playMode") ?: "hourly"
@@ -134,12 +148,10 @@ class Booking1_4Fragment : Fragment() {
         }
 
         tvSelectedTable.text =
-            if (selectedTable.isEmpty()) {
+            if (selectedTables.isEmpty()) {
                 "-"
-            } else if (selectedTable.startsWith("A")) {
-                "ชั้น 1 - $selectedTable"
             } else {
-                "ชั้น 2 - $selectedTable"
+                selectedTables.joinToString(" + ")
             }
 
         tvPlayerCount.text =
@@ -191,7 +203,7 @@ class Booking1_4Fragment : Fragment() {
                     selectedDate = selectedDate,
                     startTime = startTime,
                     endTime = endTime,
-                    selectedTable = selectedTable,
+                    selectedTable = selectedTables.toList(),
                     playerCount = playerCount,
                     gameName = gameName,
                     contactName = contactName,

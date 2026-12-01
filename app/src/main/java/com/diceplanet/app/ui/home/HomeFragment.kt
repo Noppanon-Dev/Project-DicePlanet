@@ -6,14 +6,61 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.diceplanet.app.R
 import com.diceplanet.app.ui.boardgame.BoardGame
-import com.diceplanet.app.ui.boardgame.BoardGameData
+import com.google.firebase.database.FirebaseDatabase
 
-// Fragment สำหรับหน้า Home
 class HomeFragment : Fragment() {
+
+    // =====================================================
+    // Firebase
+    // =====================================================
+
+    private val database by lazy {
+        FirebaseDatabase.getInstance(
+            "https://project-diceplanet-default-rtdb.asia-southeast1.firebasedatabase.app/"
+        ).reference
+    }
+
+    private val gameImages = mapOf(
+        "BG001" to R.drawable.dixit,
+        "BG002" to R.drawable.catan,
+        "BG003" to R.drawable.azul,
+        "BG004" to R.drawable.wingspan,
+        "BG005" to R.drawable.ticket_to_ride,
+        "BG006" to R.drawable.pandemic,
+        "BG007" to R.drawable.carcassonne,
+        "BG008" to R.drawable.seven_wonders,
+        "BG009" to R.drawable.splendor,
+        "BG010" to R.drawable.terraforming_mars,
+        "BG011" to R.drawable.codenames,
+        "BG012" to R.drawable.sushi_go,
+        "BG013" to R.drawable.king_of_tokyo,
+        "BG014" to R.drawable.root,
+        "BG015" to R.drawable.quacks_of_quedlinburg,
+        "BG016" to R.drawable.everdell,
+        "BG017" to R.drawable.dune_imperium,
+        "BG018" to R.drawable.werewolf,
+        "BG019" to R.drawable.uno,
+        "BG020" to R.drawable.gloomhaven
+    )
+
+    // =====================================================
+    // Game Cards
+    // =====================================================
+
+    private lateinit var game1: View
+    private lateinit var game2: View
+    private lateinit var game3: View
+
+    private var popularGames = mutableListOf<BoardGame>()
+
+    // =====================================================
+    // Create View
+    // =====================================================
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -27,6 +74,10 @@ class HomeFragment : Fragment() {
             false
         )
     }
+
+    // =====================================================
+    // View Created
+    // =====================================================
 
     override fun onViewCreated(
         view: View,
@@ -42,9 +93,10 @@ class HomeFragment : Fragment() {
             view.findViewById<TextView>(R.id.tvLogin)
 
         tvLogin.setOnClickListener {
-            findNavController().navigate(R.id.loginFragment)
+            findNavController().navigate(
+                R.id.loginFragment
+            )
         }
-
 
         // =========================
         // ดูทั้งหมด
@@ -57,77 +109,141 @@ class HomeFragment : Fragment() {
             openBoardgame()
         }
 
-
         // =========================
         // หมวดหมู่เด่น
         // =========================
 
-        // Family
-        val categoryFamily =
-            view.findViewById<View>(R.id.categoryFamily)
+        view.findViewById<View>(R.id.categoryFamily)
+            .setOnClickListener {
+                openBoardgame("Family")
+            }
 
-        categoryFamily.setOnClickListener {
-            openBoardgame("Family")
-        }
+        view.findViewById<View>(R.id.categoryPuzzle)
+            .setOnClickListener {
+                openBoardgame("Puzzle")
+            }
 
+        view.findViewById<View>(R.id.categoryParty)
+            .setOnClickListener {
+                openBoardgame("Party Game")
+            }
 
-        // Puzzle
-        val categoryPuzzle =
-            view.findViewById<View>(R.id.categoryPuzzle)
+        view.findViewById<View>(R.id.categoryStrategy)
+            .setOnClickListener {
+                openBoardgame("Strategy")
+            }
 
-        categoryPuzzle.setOnClickListener {
-            openBoardgame("Puzzle")
-        }
-
-
-        // Party Game
-        val categoryParty =
-            view.findViewById<View>(R.id.categoryParty)
-
-        categoryParty.setOnClickListener {
-            openBoardgame("Party Game")
-        }
-
-
-        // Strategy
-        val categoryStrategy =
-            view.findViewById<View>(R.id.categoryStrategy)
-
-        categoryStrategy.setOnClickListener {
-            openBoardgame("Strategy")
-        }
-
-
-        // Fantasy
-        val categoryFantasy =
-            view.findViewById<View>(R.id.categoryFantasy)
-
-        categoryFantasy.setOnClickListener {
-            openBoardgame("Fantasy")
-        }
-
+        view.findViewById<View>(R.id.categoryFantasy)
+            .setOnClickListener {
+                openBoardgame("Fantasy")
+            }
 
         // =========================
         // เกมยอดนิยม
         // =========================
 
-        val game1 =
-            view.findViewById<View>(R.id.gameCard1)
+        game1 = view.findViewById(R.id.gameCard1)
+        game2 = view.findViewById(R.id.gameCard2)
+        game3 = view.findViewById(R.id.gameCard3)
 
-        val game2 =
-            view.findViewById<View>(R.id.gameCard2)
+        // โหลดเกมจาก Firebase
+        loadPopularGames()
 
-        val game3 =
-            view.findViewById<View>(R.id.gameCard3)
+        // =========================
+        // ดูเกมทั้งหมด
+        // =========================
 
+        val tvAllGames =
+            view.findViewById<TextView>(R.id.tvAllGames)
 
-        val popularGames =
-            BoardGameData.gameList
-                .sortedByDescending {
-                    it.popularity
+        tvAllGames.setOnClickListener {
+            openBoardgame()
+        }
+    }
+
+    // =====================================================
+    // โหลดเกมยอดนิยมจาก Firebase
+    // =====================================================
+
+    private fun loadPopularGames() {
+
+        database.child("boardgames").get()
+            .addOnSuccessListener { snapshot ->
+
+                if (!isAdded) return@addOnSuccessListener
+
+                popularGames.clear()
+
+                for (item in snapshot.children) {
+
+                    val id = item.child("ID_Game")
+                        .getValue(String::class.java)
+                        ?: item.key
+                        ?: continue
+
+                    val name = item.child("Game_Name")
+                        .getValue(String::class.java)
+                        ?: continue
+
+                    val description = item.child("Description")
+                        .getValue(String::class.java) ?: ""
+
+                    val playTime = item.child("Play_Time")
+                        .getValue(String::class.java) ?: ""
+
+                    val minPlayers = item.child("Player_Min")
+                        .value.toIntOrZero()
+
+                    val maxPlayers = item.child("Player_Max")
+                        .value.toIntOrZero()
+
+                    val popularity = item.child("Popularity")
+                        .value.toDoubleOrZero()
+
+                    val isNew = item.child("Is_New")
+                        .getValue(Boolean::class.java) ?: false
+
+                    val game = BoardGame(
+                        idGame = id,
+                        name = name,
+                        categories = emptyList(),
+                        players = "$minPlayers–$maxPlayers คน",
+                        playTime = playTime,
+                        description = description,
+                        imageResId = gameImages[id]
+                            ?: R.drawable.dixit,
+                        popularity = popularity,
+                        isNew = isNew
+                    )
+
+                    popularGames.add(game)
                 }
-                .take(3)
 
+                // เรียงตามความนิยมและเลือก 3 เกมแรก
+                popularGames = popularGames
+                    .sortedByDescending { it.popularity }
+                    .take(3)
+                    .toMutableList()
+
+                setupPopularGameCards()
+            }
+            .addOnFailureListener {
+
+                if (!isAdded) return@addOnFailureListener
+
+                Toast.makeText(
+                    requireContext(),
+                    "ไม่สามารถโหลดเกมยอดนิยมได้",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+    }
+
+    // =====================================================
+    // ตั้งค่าการ์ดเกมยอดนิยม
+    // =====================================================
+
+    private fun setupPopularGameCards() {
 
         setupGameCard(
             game1,
@@ -149,24 +265,11 @@ class HomeFragment : Fragment() {
             R.id.imgGame3,
             R.id.tvGameName3
         )
-
-
-        // =========================
-        // ดูเกมทั้งหมด
-        // =========================
-
-        val tvAllGames =
-            view.findViewById<TextView>(R.id.tvAllGames)
-
-        tvAllGames.setOnClickListener {
-            openBoardgame()
-        }
     }
 
-
-    // =========================
+    // =====================================================
     // เปิดหน้า Board Game
-    // =========================
+    // =====================================================
 
     private fun openBoardgame(category: String? = null) {
 
@@ -182,10 +285,9 @@ class HomeFragment : Fragment() {
         )
     }
 
-
-    // =========================
+    // =====================================================
     // ตั้งค่าการ์ดเกม
-    // =========================
+    // =====================================================
 
     private fun setupGameCard(
         card: View,
@@ -205,9 +307,7 @@ class HomeFragment : Fragment() {
         val imageView =
             card.findViewById<ImageView>(imageId)
 
-        imageView.setImageResource(
-            game.imageResId
-        )
+        imageView.setImageResource(game.imageResId)
 
         // ชื่อเกม
         val gameName =
@@ -220,35 +320,18 @@ class HomeFragment : Fragment() {
 
             val bundle = Bundle().apply {
 
-                putString(
-                    "name",
-                    game.name
-                )
+                putString("name", game.name)
 
                 putStringArray(
                     "categories",
                     game.categories.toTypedArray()
                 )
 
-                putString(
-                    "players",
-                    game.players
-                )
+                putString("players", game.players)
+                putString("playTime", game.playTime)
+                putString("description", game.description)
 
-                putString(
-                    "playTime",
-                    game.playTime
-                )
-
-                putString(
-                    "description",
-                    game.description
-                )
-
-                putInt(
-                    "imageResId",
-                    game.imageResId
-                )
+                putInt("imageResId", game.imageResId)
             }
 
             findNavController().navigate(
@@ -256,5 +339,17 @@ class HomeFragment : Fragment() {
                 bundle
             )
         }
+    }
+
+    // =====================================================
+    // Utility
+    // =====================================================
+
+    private fun Any?.toIntOrZero(): Int {
+        return (this as? Number)?.toInt() ?: 0
+    }
+
+    private fun Any?.toDoubleOrZero(): Double {
+        return (this as? Number)?.toDouble() ?: 0.0
     }
 }
