@@ -1,4 +1,3 @@
-
 package com.diceplanet.app.ui.booking
 
 import android.annotation.SuppressLint
@@ -414,6 +413,9 @@ class Booking1_3Fragment : Fragment() {
             // ข้อมูลเกม
 
             putString("name", game.name)
+
+            // ID เกมสำหรับเชื่อมโยงกับ Firebase
+            putString("selectedGameId", game.idGame)
 
             putStringArray(
                 "categories",

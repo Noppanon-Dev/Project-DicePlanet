@@ -100,6 +100,11 @@ class BoardgameDetailFragment : Fragment() {
             arguments?.getString("name")
                 ?: "Dixit"
 
+        // ID เกมสำหรับบันทึกลง Firebase
+        val selectedGameId =
+            arguments?.getString("selectedGameId")
+                .orEmpty()
+
         val categories =
             arguments
                 ?.getStringArray("categories")
@@ -268,6 +273,18 @@ class BoardgameDetailFragment : Fragment() {
 
             btnSelectGame.setOnClickListener {
 
+                // ตรวจสอบ ID เกมก่อนส่งไปบันทึก
+                if (selectedGameId.isBlank()) {
+
+                    android.widget.Toast.makeText(
+                        requireContext(),
+                        "ไม่พบรหัสเกม กรุณากลับไปเลือกเกมใหม่",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+
+                    return@setOnClickListener
+                }
+
                 // =================================================
                 // ส่งข้อมูลไป Booking 1.4
                 // =================================================
@@ -282,6 +299,11 @@ class BoardgameDetailFragment : Fragment() {
                         putString(
                             "name",
                             name
+                        )
+
+                        putString(
+                            "selectedGameId",
+                            selectedGameId
                         )
 
                         putStringArray(
@@ -339,6 +361,14 @@ class BoardgameDetailFragment : Fragment() {
                             arguments?.getString(
                                 "selectedTable"
                             ) ?: ""
+                        )
+
+                        // ส่ง ID โต๊ะที่เลือกต่อไป
+                        putStringArrayList(
+                            "selectedTables",
+                            arguments?.getStringArrayList(
+                                "selectedTables"
+                            ) ?: arrayListOf()
                         )
 
                         putInt(

@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.diceplanet.app.R
+import android.widget.Toast
 
 class Booking1_4Fragment : Fragment() {
 
@@ -22,6 +23,7 @@ class Booking1_4Fragment : Fragment() {
     private var selectedTables = arrayListOf<String>()
     private var playerCount = 0
     private var gameName = ""
+    private var gameId = ""
     private var playMode = "hourly"
 
     private var contactName = "สุดหล่อ ต่อเติม"
@@ -79,6 +81,9 @@ class Booking1_4Fragment : Fragment() {
 
         gameName =
             arguments?.getString("name") ?: ""
+
+        gameId =
+            arguments?.getString("selectedGameId") ?: ""
 
         // =========================
         // ข้อมูลติดต่อ
@@ -151,7 +156,17 @@ class Booking1_4Fragment : Fragment() {
             if (selectedTables.isEmpty()) {
                 "-"
             } else {
-                selectedTables.joinToString(" + ")
+                selectedTables.joinToString(" + ") { tableId ->
+                    val tableNumber = tableId
+                        .removePrefix("T")
+                        .toIntOrNull()
+
+                    if (tableNumber != null) {
+                        "โต๊ะ $tableNumber"
+                    } else {
+                        tableId
+                    }
+                }
             }
 
         tvPlayerCount.text =
@@ -193,28 +208,54 @@ class Booking1_4Fragment : Fragment() {
             }
 
         // =========================
-        // ปุ่มยืนยันการจอง
-        // =========================
+// ปุ่มยืนยันการจอง
+// =========================
 
-        view.findViewById<View>(R.id.btnConfirmBooking)
-            .setOnClickListener {
+        val btnConfirmBooking =
+            view.findViewById<View>(R.id.btnConfirmBooking)
 
-                BookingManager.createBooking(
-                    selectedDate = selectedDate,
-                    startTime = startTime,
-                    endTime = endTime,
-                    selectedTable = selectedTables.toList(),
-                    playerCount = playerCount,
-                    gameName = gameName,
-                    contactName = contactName,
-                    contactPhone = contactPhone,
-                    playMode = playMode
-                )
+        btnConfirmBooking.setOnClickListener {
 
-                findNavController().navigate(
-                    R.id.booking1_5Fragment
-                )
-            }
+            // ป้องกันการกดซ้ำระหว่างบันทึก
+            btnConfirmBooking.isEnabled = false
+
+            BookingManager.createBooking(
+                selectedDate = selectedDate,
+                startTime = startTime,
+                endTime = endTime,
+                selectedTable = selectedTables.toList(),
+                playerCount = playerCount,
+                gameName = gameName,
+                contactName = contactName,
+                contactPhone = contactPhone,
+                playMode = playMode,
+                gameId = gameId,
+
+                onComplete = { success, error ->
+
+                    if (!isAdded) return@createBooking
+
+                    if (success) {
+
+                        // บันทึกสำเร็จ จึงไปหน้าสรุป
+                        findNavController().navigate(
+                            R.id.booking1_5Fragment
+                        )
+
+                    } else {
+
+                        // บันทึกไม่สำเร็จ ให้ผู้ใช้ลองใหม่
+                        btnConfirmBooking.isEnabled = true
+
+                        Toast.makeText(
+                            requireContext(),
+                            error ?: "ไม่สามารถบันทึกการจองได้",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            )
+        }
     }
 
     // =========================================================

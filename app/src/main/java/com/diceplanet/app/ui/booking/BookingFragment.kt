@@ -1,4 +1,3 @@
-
 package com.diceplanet.app.ui.booking
 
 import android.annotation.SuppressLint
@@ -14,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.PopupMenu
 import android.widget.TextView
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.diceplanet.app.R
@@ -22,17 +22,29 @@ class BookingFragment : Fragment() {
 
     private lateinit var bookingContainer: FrameLayout
 
+    private var userBookings = listOf<BookingData>()
+    private var currentFilter = "ทั้งหมด"
+
+    // =========================
+    // CREATE VIEW
+    // =========================
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+
         return inflater.inflate(
             R.layout.fragment_booking,
             container,
             false
         )
     }
+
+    // =========================
+    // VIEW CREATED
+    // =========================
 
     override fun onViewCreated(
         view: View,
@@ -53,11 +65,56 @@ class BookingFragment : Fragment() {
         val tvBookingFilter =
             view.findViewById<TextView>(R.id.tvBookingFilter)
 
+        tvBookingFilter.text = "$currentFilter ⌄"
+
         tvBookingFilter.setOnClickListener {
             showBookingFilter(tvBookingFilter)
         }
 
-        showCurrentBooking()
+        loadUserBookings()
+    }
+
+    // =========================
+    // REFRESH WHEN RETURN
+    // =========================
+
+    override fun onResume() {
+        super.onResume()
+
+        if (::bookingContainer.isInitialized) {
+            loadUserBookings()
+        }
+    }
+
+    // =========================
+    // LOAD USER BOOKINGS
+    // =========================
+
+    private fun loadUserBookings() {
+
+        bookingContainer.removeAllViews()
+
+        showMessage("กำลังโหลดรายการจอง...")
+
+        BookingManager.getUserBookings { bookings, error ->
+
+            if (!isAdded) return@getUserBookings
+
+            if (error != null) {
+
+                userBookings = emptyList()
+
+                showMessage(
+                    "ไม่สามารถโหลดรายการจองได้\n$error"
+                )
+
+                return@getUserBookings
+            }
+
+            userBookings = bookings
+
+            showCurrentBookings()
+        }
     }
 
     // =========================
@@ -79,11 +136,11 @@ class BookingFragment : Fragment() {
 
         popupMenu.setOnMenuItemClickListener { item ->
 
-            filterView.text = "${item.title} ⌄"
+            currentFilter = item.title.toString()
 
-            showCurrentBooking(
-                item.title.toString()
-            )
+            filterView.text = "$currentFilter ⌄"
+
+            showCurrentBookings()
 
             true
         }
@@ -92,170 +149,170 @@ class BookingFragment : Fragment() {
     }
 
     // =========================
-    // SHOW BOOKING
+    // SHOW BOOKINGS
     // =========================
 
     @SuppressLint("SetTextI18n")
-    private fun showCurrentBooking(
-        filter: String = "ทั้งหมด"
-    ) {
+    private fun showCurrentBookings() {
 
         bookingContainer.removeAllViews()
 
-        val booking = BookingManager.currentBooking
-
-        val filteredBooking = when (filter) {
-
-            "ทั้งหมด" -> booking
-
-            else -> {
-                if (booking?.status == filter) {
-                    booking
-                } else {
-                    null
+        val filteredBookings =
+            if (currentFilter == "ทั้งหมด") {
+                userBookings
+            } else {
+                userBookings.filter {
+                    it.status == currentFilter
                 }
             }
-        }
 
-        // ไม่มีการจอง
-        if (filteredBooking == null) {
+        if (filteredBookings.isEmpty()) {
 
-            val tvNoBooking =
-                TextView(requireContext())
-
-            tvNoBooking.text = "ยังไม่มีการจอง"
-            tvNoBooking.textSize = 24f
-
-            tvNoBooking.setTextColor(
-                Color.parseColor("#777777")
-            )
-
-            tvNoBooking.setTypeface(
-                null,
-                Typeface.BOLD
-            )
-
-            tvNoBooking.gravity =
-                Gravity.CENTER
-
-            bookingContainer.addView(
-                tvNoBooking
+            showMessage(
+                if (userBookings.isEmpty()) {
+                    "ยังไม่มีการจอง"
+                } else {
+                    "ไม่มีรายการจองในสถานะนี้"
+                }
             )
 
             return
         }
 
-        // =========================
-        // BOOKING CARD
-        // =========================
+        filteredBookings.forEach { booking ->
 
-        val bookingView =
-            LayoutInflater.from(requireContext())
-                .inflate(
-                    R.layout.item_booking,
-                    bookingContainer,
-                    false
+            val bookingView =
+                LayoutInflater.from(requireContext())
+                    .inflate(
+                        R.layout.item_booking,
+                        bookingContainer,
+                        false
+                    )
+
+            val tvBookingId =
+                bookingView.findViewById<TextView>(
+                    R.id.tvBookingId
                 )
 
-        val tvBookingId =
-            bookingView.findViewById<TextView>(
-                R.id.tvBookingId
-            )
+            val tvBookingStatus =
+                bookingView.findViewById<TextView>(
+                    R.id.tvBookingStatus
+                )
 
-        val tvBookingStatus =
-            bookingView.findViewById<TextView>(
-                R.id.tvBookingStatus
-            )
+            val tvBookingDate =
+                bookingView.findViewById<TextView>(
+                    R.id.tvBookingDate
+                )
 
-        val tvBookingDate =
-            bookingView.findViewById<TextView>(
-                R.id.tvBookingDate
-            )
+            val tvBookingTime =
+                bookingView.findViewById<TextView>(
+                    R.id.tvBookingTime
+                )
 
-        val tvBookingTime =
-            bookingView.findViewById<TextView>(
-                R.id.tvBookingTime
-            )
+            val tvBookingTable =
+                bookingView.findViewById<TextView>(
+                    R.id.tvBookingTable
+                )
 
-        val tvBookingTable =
-            bookingView.findViewById<TextView>(
-                R.id.tvBookingTable
-            )
+            val tvBookingGame =
+                bookingView.findViewById<TextView>(
+                    R.id.tvBookingGame
+                )
 
-        val tvBookingGame =
-            bookingView.findViewById<TextView>(
-                R.id.tvBookingGame
-            )
+            val tvBookingPlayers =
+                bookingView.findViewById<TextView>(
+                    R.id.tvBookingPlayers
+                )
 
-        val tvBookingPlayers =
-            bookingView.findViewById<TextView>(
-                R.id.tvBookingPlayers
-            )
+            val btnViewBooking =
+                bookingView.findViewById<TextView>(
+                    R.id.btnViewBooking
+                )
 
-        val btnViewBooking =
-            bookingView.findViewById<TextView>(
-                R.id.btnViewBooking
-            )
+            val btnCancelBooking =
+                bookingView.findViewById<TextView>(
+                    R.id.btnCancelBooking
+                )
 
-        val btnCancelBooking =
-            bookingView.findViewById<TextView>(
-                R.id.btnCancelBooking
-            )
+            // BOOKING INFORMATION
 
-        // =========================
-        // ใส่ข้อมูล
-        // =========================
+            tvBookingId.text = booking.bookingId
 
-        tvBookingId.text =
-            filteredBooking.bookingId
+            tvBookingStatus.text = booking.status
 
-        tvBookingStatus.text =
-            filteredBooking.status
+            tvBookingDate.text =
+                formatDate(booking.selectedDate)
 
-        tvBookingDate.text =
-            formatDate(
-                filteredBooking.selectedDate
-            )
+            tvBookingTime.text =
+                if (booking.playMode == "fullDay") {
+                    "เหมาวัน"
+                } else {
+                    "${booking.startTime} - ${booking.endTime}"
+                }
 
-        tvBookingTime.text =
-            if (filteredBooking.playMode == "fullDay") {
-                "เหมาวัน"
-            } else {
-                "${filteredBooking.startTime} - ${filteredBooking.endTime}"
+            tvBookingTable.text =
+                "โต๊ะ: ${formatSelectedTables(booking.selectedTable)}"
+
+            tvBookingGame.text =
+                "เกม: ${booking.gameName}"
+
+            tvBookingPlayers.text =
+                "จำนวนผู้เล่น: ${booking.playerCount} คน"
+
+            // VIEW DETAIL
+
+            btnViewBooking.setOnClickListener {
+
+                showBookingDetail(booking)
             }
 
-        tvBookingTable.text =
-            "โต๊ะ: ${formatSelectedTables(filteredBooking.selectedTable)}"
+            // CANCEL BUTTON
 
-        tvBookingGame.text =
-            "เกม: ${filteredBooking.gameName}"
+            if (booking.status == "ยกเลิกแล้ว") {
 
-        tvBookingPlayers.text =
-            "จำนวนผู้เล่น: ${filteredBooking.playerCount} คน"
+                btnCancelBooking.isEnabled = false
+                btnCancelBooking.alpha = 0.5f
 
-        // =========================
-        // ดูรายละเอียด
-        // =========================
+            } else {
 
-        btnViewBooking.setOnClickListener {
+                btnCancelBooking.isEnabled = true
+                btnCancelBooking.alpha = 1f
 
-            showBookingDetail(
-                filteredBooking
-            )
+                btnCancelBooking.setOnClickListener {
+
+                    showCancelDialog(booking)
+                }
+            }
+
+            bookingContainer.addView(bookingView)
         }
+    }
 
-        // =========================
-        // ยกเลิก
-        // =========================
+    // =========================
+    // SHOW MESSAGE
+    // =========================
 
-        btnCancelBooking.setOnClickListener {
+    private fun showMessage(message: String) {
 
-            showCancelDialog()
-        }
+        bookingContainer.removeAllViews()
 
-        bookingContainer.addView(
-            bookingView
+        val tvMessage = TextView(requireContext())
+
+        tvMessage.text = message
+        tvMessage.textSize = 20f
+
+        tvMessage.setTextColor(
+            Color.parseColor("#777777")
         )
+
+        tvMessage.setTypeface(
+            null,
+            Typeface.BOLD
+        )
+
+        tvMessage.gravity = Gravity.CENTER
+
+        bookingContainer.addView(tvMessage)
     }
 
     // =========================
@@ -267,9 +324,23 @@ class BookingFragment : Fragment() {
     ): String {
 
         return if (tables.isEmpty()) {
+
             "-"
+
         } else {
-            tables.joinToString(" + ")
+
+            tables.joinToString(" + ") { tableId ->
+
+                val tableNumber = tableId
+                    .removePrefix("T")
+                    .toIntOrNull()
+
+                if (tableNumber != null) {
+                    "โต๊ะ $tableNumber"
+                } else {
+                    tableId
+                }
+            }
         }
     }
 
@@ -290,11 +361,6 @@ class BookingFragment : Fragment() {
 
         dialog.window?.setBackgroundDrawableResource(
             android.R.color.transparent
-        )
-
-        dialog.window?.setLayout(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
         )
 
         val tvDialogBookingId =
@@ -347,20 +413,14 @@ class BookingFragment : Fragment() {
                 R.id.btnDialogClose
             )
 
-        // =========================
-        // ข้อมูล
-        // =========================
+        // INFORMATION
 
-        tvDialogBookingId.text =
-            booking.bookingId
+        tvDialogBookingId.text = booking.bookingId
 
-        tvDialogStatus.text =
-            booking.status
+        tvDialogStatus.text = booking.status
 
         tvDialogDate.text =
-            formatDate(
-                booking.selectedDate
-            )
+            formatDate(booking.selectedDate)
 
         tvDialogTime.text =
             if (booking.playMode == "fullDay") {
@@ -388,17 +448,11 @@ class BookingFragment : Fragment() {
         tvDialogContactPhone.text =
             booking.contactPhone
 
-        // =========================
-        // ปิด
-        // =========================
+        // CLOSE
 
         btnDialogClose.setOnClickListener {
             dialog.dismiss()
         }
-
-        // =========================
-        // แสดง Dialog
-        // =========================
 
         dialog.show()
 
@@ -409,38 +463,76 @@ class BookingFragment : Fragment() {
     }
 
     // =========================
-    // CANCEL BOOKING
+    // CANCEL BOOKING DIALOG
     // =========================
 
-    private fun showCancelDialog() {
+    private fun showCancelDialog(
+        booking: BookingData
+    ) {
 
         AlertDialog.Builder(requireContext())
+
             .setTitle("ยกเลิกการจอง")
+
             .setMessage(
-                "คุณต้องการยกเลิกการจองนี้ใช่หรือไม่?"
+                "คุณต้องการยกเลิกการจอง ${booking.bookingId} ใช่หรือไม่?"
             )
+
             .setNegativeButton(
                 "ไม่",
                 null
             )
+
             .setPositiveButton(
                 "ยืนยัน"
             ) { _, _ ->
 
-                BookingManager.clearCurrentBooking()
-
-                showCurrentBooking()
+                cancelBookingFromFirebase(booking)
             }
+
             .show()
+    }
+
+    // =========================
+    // CANCEL BOOKING
+    // =========================
+
+    private fun cancelBookingFromFirebase(
+        booking: BookingData
+    ) {
+
+        BookingManager.cancelBooking(
+            booking.bookingId
+        ) { success, error ->
+
+            if (!isAdded) return@cancelBooking
+
+            if (success) {
+
+                Toast.makeText(
+                    requireContext(),
+                    "ยกเลิกการจองเรียบร้อยแล้ว",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                loadUserBookings()
+
+            } else {
+
+                Toast.makeText(
+                    requireContext(),
+                    error ?: "ไม่สามารถยกเลิกการจองได้",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
     }
 
     // =========================
     // FORMAT DATE
     // =========================
 
-    private fun formatDate(
-        date: String
-    ): String {
+    private fun formatDate(date: String): String {
 
         if (date.isEmpty()) {
             return "-"
@@ -453,6 +545,7 @@ class BookingFragment : Fragment() {
         }
 
         val monthName = when (parts[1]) {
+
             "01" -> "มกราคม"
             "02" -> "กุมภาพันธ์"
             "03" -> "มีนาคม"
@@ -465,6 +558,7 @@ class BookingFragment : Fragment() {
             "10" -> "ตุลาคม"
             "11" -> "พฤศจิกายน"
             "12" -> "ธันวาคม"
+
             else -> parts[1]
         }
 

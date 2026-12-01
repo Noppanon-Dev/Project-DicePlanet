@@ -116,8 +116,7 @@ class MainActivity : AppCompatActivity() {
                         .isChecked = true
                 }
 
-                R.id.boardgameFragment,
-                R.id.boardgameDetailFragment -> {
+                R.id.boardgameFragment -> {
                     bottomNavigation.menu
                         .findItem(R.id.boardgameFragment)
                         .isChecked = true
@@ -128,7 +127,8 @@ class MainActivity : AppCompatActivity() {
                 R.id.booking1_2Fragment,
                 R.id.booking1_3Fragment,
                 R.id.booking1_4Fragment,
-                R.id.booking1_5Fragment -> {
+                R.id.booking1_5Fragment,
+                R.id.boardgameDetailFragment -> {
                     bottomNavigation.menu
                         .findItem(R.id.bookingFragment)
                         .isChecked = true

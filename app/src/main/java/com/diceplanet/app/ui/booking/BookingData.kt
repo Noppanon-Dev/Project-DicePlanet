@@ -1,3 +1,4 @@
+
 package com.diceplanet.app.ui.booking
 
 data class BookingData(
@@ -11,5 +12,9 @@ data class BookingData(
     val contactName: String,
     val contactPhone: String,
     val playMode: String = "hourly",
-    var status: String = "รอการยืนยัน"
+    var status: String = "รอการยืนยัน",
+
+    // ข้อมูลผู้ใช้และเกม
+    val userId: String = "",
+    val gameId: String = ""
 )
