@@ -10,7 +10,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
@@ -20,10 +20,16 @@ import com.diceplanet.app.R
 
 class BookingFragment : Fragment() {
 
-    private lateinit var bookingContainer: FrameLayout
+    private lateinit var bookingContainer: LinearLayout
+    private lateinit var paginationContainer: LinearLayout
+    private lateinit var btnPreviousPage: TextView
+    private lateinit var btnNextPage: TextView
+    private lateinit var tvPageNumber: TextView
 
     private var userBookings = listOf<BookingData>()
     private var currentFilter = "ทั้งหมด"
+    private val pageSize = 5
+    private var currentPage = 0
 
     // =========================
     // CREATE VIEW
@@ -34,7 +40,6 @@ class BookingFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-
         return inflater.inflate(
             R.layout.fragment_booking,
             container,
@@ -55,6 +60,18 @@ class BookingFragment : Fragment() {
         bookingContainer =
             view.findViewById(R.id.bookingContainer)
 
+        paginationContainer =
+            view.findViewById(R.id.paginationContainer)
+
+        btnPreviousPage =
+            view.findViewById(R.id.btnPreviousPage)
+
+        btnNextPage =
+            view.findViewById(R.id.btnNextPage)
+
+        tvPageNumber =
+            view.findViewById(R.id.tvPageNumber)
+
         val tvAddBooking =
             view.findViewById<TextView>(R.id.tvAddBooking)
 
@@ -69,6 +86,25 @@ class BookingFragment : Fragment() {
 
         tvBookingFilter.setOnClickListener {
             showBookingFilter(tvBookingFilter)
+        }
+
+        // ปุ่มหน้าก่อนหน้า
+        btnPreviousPage.setOnClickListener {
+            if (currentPage > 0) {
+                currentPage--
+                showCurrentBookings()
+            }
+        }
+
+        // ปุ่มหน้าถัดไป
+        btnNextPage.setOnClickListener {
+            val totalPages =
+                (getFilteredBookings().size + pageSize - 1) / pageSize
+
+            if (currentPage < totalPages - 1) {
+                currentPage++
+                showCurrentBookings()
+            }
         }
 
         loadUserBookings()
@@ -93,6 +129,7 @@ class BookingFragment : Fragment() {
     private fun loadUserBookings() {
 
         bookingContainer.removeAllViews()
+        paginationContainer.visibility = View.GONE
 
         showMessage("กำลังโหลดรายการจอง...")
 
@@ -103,6 +140,7 @@ class BookingFragment : Fragment() {
             if (error != null) {
 
                 userBookings = emptyList()
+                currentPage = 0
 
                 showMessage(
                     "ไม่สามารถโหลดรายการจองได้\n$error"
@@ -112,6 +150,7 @@ class BookingFragment : Fragment() {
             }
 
             userBookings = bookings
+            currentPage = 0
 
             showCurrentBookings()
         }
@@ -140,12 +179,29 @@ class BookingFragment : Fragment() {
 
             filterView.text = "$currentFilter ⌄"
 
+            currentPage = 0
+
             showCurrentBookings()
 
             true
         }
 
         popupMenu.show()
+    }
+
+    // =========================
+    // FILTERED BOOKINGS
+    // =========================
+
+    private fun getFilteredBookings(): List<BookingData> {
+
+        return if (currentFilter == "ทั้งหมด") {
+            userBookings
+        } else {
+            userBookings.filter {
+                it.status == currentFilter
+            }
+        }
     }
 
     // =========================
@@ -157,16 +213,12 @@ class BookingFragment : Fragment() {
 
         bookingContainer.removeAllViews()
 
-        val filteredBookings =
-            if (currentFilter == "ทั้งหมด") {
-                userBookings
-            } else {
-                userBookings.filter {
-                    it.status == currentFilter
-                }
-            }
+        val filteredBookings = getFilteredBookings()
 
         if (filteredBookings.isEmpty()) {
+
+            paginationContainer.visibility = View.GONE
+            currentPage = 0
 
             showMessage(
                 if (userBookings.isEmpty()) {
@@ -179,7 +231,39 @@ class BookingFragment : Fragment() {
             return
         }
 
-        filteredBookings.forEach { booking ->
+        // คำนวณจำนวนหน้า
+        val totalPages =
+            (filteredBookings.size + pageSize - 1) / pageSize
+
+        currentPage = currentPage.coerceIn(0, totalPages - 1)
+
+        // เลือกรายการเฉพาะหน้าปัจจุบัน
+        val startIndex = currentPage * pageSize
+
+        val endIndex = minOf(
+            startIndex + pageSize,
+            filteredBookings.size
+        )
+
+        val currentPageBookings =
+            filteredBookings.subList(startIndex, endIndex)
+
+        // ตั้งค่าปุ่มเปลี่ยนหน้า
+        paginationContainer.visibility =
+            if (totalPages > 1) View.VISIBLE else View.GONE
+
+        tvPageNumber.text = "${currentPage + 1} / $totalPages"
+
+        btnPreviousPage.isEnabled = currentPage > 0
+        btnPreviousPage.alpha =
+            if (currentPage > 0) 1f else 0.4f
+
+        btnNextPage.isEnabled = currentPage < totalPages - 1
+        btnNextPage.alpha =
+            if (currentPage < totalPages - 1) 1f else 0.4f
+
+        // สร้างการ์ดเฉพาะรายการของหน้าปัจจุบัน
+        currentPageBookings.forEach { booking ->
 
             val bookingView =
                 LayoutInflater.from(requireContext())
@@ -262,7 +346,6 @@ class BookingFragment : Fragment() {
             // VIEW DETAIL
 
             btnViewBooking.setOnClickListener {
-
                 showBookingDetail(booking)
             }
 
@@ -279,7 +362,6 @@ class BookingFragment : Fragment() {
                 btnCancelBooking.alpha = 1f
 
                 btnCancelBooking.setOnClickListener {
-
                     showCancelDialog(booking)
                 }
             }
@@ -295,6 +377,7 @@ class BookingFragment : Fragment() {
     private fun showMessage(message: String) {
 
         bookingContainer.removeAllViews()
+        paginationContainer.visibility = View.GONE
 
         val tvMessage = TextView(requireContext())
 

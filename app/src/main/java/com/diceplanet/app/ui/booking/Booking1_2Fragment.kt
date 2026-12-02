@@ -1,3 +1,4 @@
+
 package com.diceplanet.app.ui.booking
 
 import android.annotation.SuppressLint
@@ -177,9 +178,6 @@ class Booking1_2Fragment : Fragment() {
         val bookingsTask =
             database.child("booking_availability").get()
 
-        val bookingTablesTask =
-            database.child("bookings_table").get()
-
         // ตรวจสอบสิทธิ์การอ่าน Firebase แยกแต่ละ Node
         tablesTask
             .addOnSuccessListener {
@@ -199,26 +197,24 @@ class Booking1_2Fragment : Fragment() {
 
         bookingsTask
             .addOnSuccessListener {
-                Log.d("BOOKING_PERMISSION", "bookings: SUCCESS (${it.childrenCount})")
+                Log.d(
+                    "BOOKING_PERMISSION",
+                    "booking_availability: SUCCESS (${it.childrenCount})"
+                )
             }
             .addOnFailureListener {
-                Log.e("BOOKING_PERMISSION", "bookings: FAILED", it)
-            }
-
-        bookingTablesTask
-            .addOnSuccessListener {
-                Log.d("BOOKING_PERMISSION", "bookings_table: SUCCESS (${it.childrenCount})")
-            }
-            .addOnFailureListener {
-                Log.e("BOOKING_PERMISSION", "bookings_table: FAILED", it)
+                Log.e(
+                    "BOOKING_PERMISSION",
+                    "booking_availability: FAILED",
+                    it
+                )
             }
 
         com.google.android.gms.tasks.Tasks.whenAllSuccess<DataSnapshot>(
             listOf(
                 tablesTask,
                 combinationsTask,
-                bookingsTask,
-                bookingTablesTask
+                bookingsTask
             )
         ).addOnSuccessListener { snapshots ->
 
@@ -227,11 +223,9 @@ class Booking1_2Fragment : Fragment() {
             val tablesSnapshot = snapshots[0]
             val combinationsSnapshot = snapshots[1]
             val bookingsSnapshot = snapshots[2]
-            val bookingTablesSnapshot = snapshots[3]
 
             val bookedTableIds = findBookedTableIds(
                 bookingsSnapshot = bookingsSnapshot,
-                bookingTablesSnapshot = bookingTablesSnapshot,
                 requestedStart = requestedStart,
                 requestedEnd = requestedEnd
             )
@@ -272,23 +266,18 @@ class Booking1_2Fragment : Fragment() {
 
     /**
      * ค้นหาโต๊ะที่มี Booking ทับซ้อนกับช่วงเวลาที่ลูกค้าเลือก
+     *
+     * อ่านข้อมูลจาก booking_availability โดยตรง
      */
     private fun findBookedTableIds(
         bookingsSnapshot: DataSnapshot,
-        bookingTablesSnapshot: DataSnapshot,
         requestedStart: Date,
         requestedEnd: Date
     ): Set<String> {
 
-        val overlappingBookingIds = mutableSetOf<String>()
+        val bookedTableIds = mutableSetOf<String>()
 
         for (bookingSnapshot in bookingsSnapshot.children) {
-
-            val bookingId =
-                bookingSnapshot.child("ID_Booking")
-                    .getValue(String::class.java)
-                    ?: bookingSnapshot.key
-                    ?: continue
 
             val status = bookingSnapshot.child("Status")
                 .getValue(String::class.java)
@@ -298,20 +287,17 @@ class Booking1_2Fragment : Fragment() {
                 continue
             }
 
-            val bookingDate =
-                bookingSnapshot.child("Selected_Date")
-                    .getValue(String::class.java)
-                    .orEmpty()
+            val bookingDate = bookingSnapshot.child("Selected_Date")
+                .getValue(String::class.java)
+                .orEmpty()
 
-            val bookingStartTime =
-                bookingSnapshot.child("Start_Time")
-                    .getValue(String::class.java)
-                    .orEmpty()
+            val bookingStartTime = bookingSnapshot.child("Start_Time")
+                .getValue(String::class.java)
+                .orEmpty()
 
-            val bookingEndTime =
-                bookingSnapshot.child("End_Time")
-                    .getValue(String::class.java)
-                    .orEmpty()
+            val bookingEndTime = bookingSnapshot.child("End_Time")
+                .getValue(String::class.java)
+                .orEmpty()
 
             val existingStart = parseBookingDateTime(
                 bookingDate,
@@ -327,31 +313,28 @@ class Booking1_2Fragment : Fragment() {
                 continue
             }
 
+            // ตรวจสอบว่าช่วงเวลาทับซ้อนกันหรือไม่
             val isOverlapping =
                 existingStart.before(requestedEnd) &&
                         existingEnd.after(requestedStart)
 
-            if (isOverlapping) {
-                overlappingBookingIds.add(bookingId)
+            if (!isOverlapping) {
+                continue
             }
-        }
 
-        val bookedTableIds = mutableSetOf<String>()
+            // อ่าน ID โต๊ะจาก Tables ภายใน Booking
+            val tablesSnapshot = bookingSnapshot.child("Tables")
 
-        for (linkSnapshot in bookingTablesSnapshot.children) {
+            for (tableSnapshot in tablesSnapshot.children) {
 
-            val bookingId =
-                linkSnapshot.child("ID_Booking")
-                    .getValue(String::class.java)
-                    ?: continue
+                val isBooked = tableSnapshot.getValue(Boolean::class.java)
+                    ?: false
 
-            val tableId =
-                linkSnapshot.child("ID_Table")
-                    .getValue(String::class.java)
-                    ?: continue
-
-            if (bookingId in overlappingBookingIds) {
-                bookedTableIds.add(tableId)
+                if (isBooked) {
+                    tableSnapshot.key?.let { tableId ->
+                        bookedTableIds.add(tableId)
+                    }
+                }
             }
         }
 
