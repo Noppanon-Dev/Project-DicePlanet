@@ -48,49 +48,112 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <TextView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:background="@drawable/bg_step_green"
+        <!-- Step 1 -->
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:gravity="center"
-            android:text="1"
-            android:textColor="@android:color/white"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_step_green"
+                android:gravity="center"
+                android:text="1"
+                android:textColor="@android:color/white"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="เลือกวันที่/เวลา"
+                android:textSize="11sp" />
+
+        </LinearLayout>
+
+        <!-- เส้น 1 → 2 -->
 
         <View
             android:layout_width="0dp"
-            android:layout_height="3dp"
-            android:layout_weight="1"
+            android:layout_height="2dp"
+            android:layout_weight="0.5"
+            android:layout_marginStart="-8dp"
+            android:layout_marginEnd="-8dp"
             android:background="@drawable/bg_progress_green_black" />
 
-        <TextView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:background="@drawable/bg_step_active"
+        <!-- Step 2 -->
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:gravity="center"
-            android:text="2"
-            android:textColor="@android:color/white"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_step_active"
+                android:gravity="center"
+                android:text="2"
+                android:textColor="@android:color/white"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="เลือกเกม"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+        <!-- เส้น 2 → 3 -->
 
         <View
             android:layout_width="0dp"
-            android:layout_height="3dp"
-            android:layout_weight="1"
+            android:layout_height="2dp"
+            android:layout_weight="0.5"
+            android:layout_marginStart="-8dp"
+            android:layout_marginEnd="-8dp"
             android:background="@drawable/bg_progress_gray" />
 
-        <TextView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:background="@drawable/bg_step_inactive"
+        <!-- Step 3 -->
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:gravity="center"
-            android:text="3"
-            android:textColor="@android:color/white"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_step_inactive"
+                android:gravity="center"
+                android:text="3"
+                android:textColor="@android:color/white"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="ยืนยันการจอง"
+                android:textSize="11sp" />
+
+        </LinearLayout>
 
     </LinearLayout>
 
