@@ -293,11 +293,6 @@ class BookingFragment : Fragment() {
                     R.id.tvBookingTime
                 )
 
-            val tvBookingTable =
-                bookingView.findViewById<TextView>(
-                    R.id.tvBookingTable
-                )
-
             val tvBookingGame =
                 bookingView.findViewById<TextView>(
                     R.id.tvBookingGame
@@ -333,9 +328,6 @@ class BookingFragment : Fragment() {
                 } else {
                     "${booking.startTime} - ${booking.endTime}"
                 }
-
-            tvBookingTable.text =
-                "โต๊ะ: ${if (booking.assignedTable.isBlank()) "รอพนักงานจัดโต๊ะ" else booking.assignedTable}"
 
             tvBookingGame.text =
                 "เกม: ${booking.gameName}"
@@ -399,35 +391,6 @@ class BookingFragment : Fragment() {
     }
 
     // =========================
-    // FORMAT SELECTED TABLES
-    // =========================
-
-    private fun formatSelectedTables(
-        tables: List<String>
-    ): String {
-
-        return if (tables.isEmpty()) {
-
-            "-"
-
-        } else {
-
-            tables.joinToString(" + ") { tableId ->
-
-                val tableNumber = tableId
-                    .removePrefix("T")
-                    .toIntOrNull()
-
-                if (tableNumber != null) {
-                    "โต๊ะ $tableNumber"
-                } else {
-                    tableId
-                }
-            }
-        }
-    }
-
-    // =========================
     // BOOKING DETAIL
     // =========================
 
@@ -464,11 +427,6 @@ class BookingFragment : Fragment() {
         val tvDialogTime =
             dialog.findViewById<TextView>(
                 R.id.tvDialogTime
-            )
-
-        val tvDialogTable =
-            dialog.findViewById<TextView>(
-                R.id.tvDialogTable
             )
 
         val tvDialogPlayers =
@@ -511,9 +469,6 @@ class BookingFragment : Fragment() {
             } else {
                 "${booking.startTime} - ${booking.endTime}"
             }
-
-        tvDialogTable.text =
-            "โต๊ะ: ${if (booking.assignedTable.isBlank()) "รอพนักงานจัดโต๊ะ" else booking.assignedTable}"
 
         tvDialogPlayers.text =
             "${booking.playerCount} คน"

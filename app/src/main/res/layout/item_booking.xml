@@ -58,16 +58,6 @@
         android:textColor="#666666"
         android:textSize="14sp" />
 
-    <!-- โต๊ะ -->
-    <TextView
-        android:id="@+id/tvBookingTable"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:text="ชั้น 1 - A1"
-        android:textColor="#666666"
-        android:textSize="14sp" />
-
     <!-- เกม -->
     <TextView
         android:id="@+id/tvBookingGame"

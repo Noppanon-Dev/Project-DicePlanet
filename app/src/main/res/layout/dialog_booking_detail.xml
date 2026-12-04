@@ -116,30 +116,6 @@
         android:textSize="15sp"
         android:textStyle="bold" />
 
-
-    <!-- ========================= -->
-    <!-- โต๊ะ -->
-    <!-- ========================= -->
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:text="โต๊ะ"
-        android:textColor="#888888"
-        android:textSize="11sp" />
-
-    <TextView
-        android:id="@+id/tvDialogTable"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
-        android:text="ชั้น 1 - A2"
-        android:textColor="#222222"
-        android:textSize="15sp"
-        android:textStyle="bold" />
-
-
     <!-- ========================= -->
     <!-- จำนวนผู้เล่น -->
     <!-- ========================= -->

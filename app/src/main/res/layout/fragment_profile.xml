@@ -176,6 +176,67 @@
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp">
 
+                <!-- ================= EDIT PROFILE ================= -->
+
+                <LinearLayout
+                    android:id="@+id/optionEditProfile"
+                    android:layout_width="match_parent"
+                    android:layout_height="65dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="3dp"
+                    android:paddingEnd="3dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:background="#EEE9FF"
+                        android:padding="7dp"
+                        android:src="@drawable/ic_profile"
+                        app:tint="#633CFF" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="11dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="แก้ไขข้อมูลส่วนตัว"
+                            android:textColor="#222222"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="จัดการข้อมูลบัญชีและข้อมูลติดต่อ"
+                            android:textColor="#999999"
+                            android:textSize="11sp" />
+
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="›"
+                        android:textColor="#222222"
+                        android:textSize="25sp" />
+
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#EEEEEE" />
+
 
                 <!-- ================= LANGUAGE ================= -->
 
