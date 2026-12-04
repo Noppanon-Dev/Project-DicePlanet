@@ -6,7 +6,6 @@ import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.MutableData
 import com.google.firebase.database.Transaction
-import com.google.firebase.database.ValueEventListener
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.random.Random
@@ -20,15 +19,16 @@ object BookingManager {
         "https://project-diceplanet-default-rtdb.asia-southeast1.firebasedatabase.app/"
     ).reference
 
-    private data class LockRequest(
-        val dateKey: String,
-        val tableId: String,
-        val timeSlot: String
-    )
+    // =========================
+    // CREATE BOOKING + CAPACITY
+    // =========================
 
-    // =========================
-    // CREATE BOOKING
-    // =========================
+    private data class CapacityRequest(
+        val dateKey: String,
+        val slots: List<String>,
+        val playerCount: Int,
+        val maxCapacity: Int
+    )
 
     fun createBooking(
         selectedDate: String,
@@ -43,210 +43,272 @@ object BookingManager {
         gameId: String = "",
         onComplete: ((Boolean, String?) -> Unit)? = null
     ) {
-
         val userId = FirebaseAuth.getInstance().currentUser?.uid
 
         if (userId.isNullOrEmpty()) {
             onComplete?.invoke(false, "กรุณาเข้าสู่ระบบก่อนจอง")
             return
         }
-
         if (gameId.isBlank()) {
             onComplete?.invoke(false, "ไม่พบรหัสเกมที่เลือก")
             return
         }
-
-        if (selectedTable.isEmpty()) {
-            onComplete?.invoke(false, "กรุณาเลือกโต๊ะ")
+        if (playerCount <= 0) {
+            onComplete?.invoke(false, "กรุณาระบุจำนวนผู้เล่น")
             return
         }
 
-        // เหมาทั้งวันต้องเป็นเวลาเปิดร้านถึงปิดร้าน
-        val normalizedStart = if (playMode == "fullDay") {
-            "15:00"
-        } else {
-            startTime
-        }
-
-        val normalizedEnd = if (playMode == "fullDay") {
-            "22:00"
-        } else {
-            endTime
-        }
-
-        val lockRequests = createLockRequests(
-            selectedDate = selectedDate,
-            startTime = normalizedStart,
-            endTime = normalizedEnd,
-            selectedTables = selectedTable
-        )
-
-        if (lockRequests.isEmpty()) {
-            onComplete?.invoke(false, "วันที่หรือช่วงเวลาไม่ถูกต้อง")
+        val dateKey = normalizeDate(selectedDate)
+        if (dateKey == null) {
+            onComplete?.invoke(false, "รูปแบบวันที่ไม่ถูกต้อง")
             return
         }
 
-        reserveUniqueBookingId { bookingId, error ->
+        // อ่านเวลาทำการและความจุจาก Firebase ไม่กำหนดค่าไว้ในโค้ด
+        database.child("store_config").get()
+            .addOnSuccessListener { configSnapshot ->
+                val openingTime = configSnapshot.child("Opening_Time")
+                    .getValue(String::class.java).orEmpty()
+                val closingTime = configSnapshot.child("Closing_Time")
+                    .getValue(String::class.java).orEmpty()
+                val interval = configSnapshot.child("Time_Interval")
+                    .getValue(Int::class.java) ?: 0
+                val maxCapacity = configSnapshot.child("Max_Capacity")
+                    .getValue(Int::class.java) ?: 0
+                val allowFullDay = configSnapshot.child("Allow_Full_Day")
+                    .getValue(Boolean::class.java) ?: false
 
-            if (bookingId == null) {
-                onComplete?.invoke(
-                    false,
-                    error ?: "ไม่สามารถสร้าง Booking ID ได้"
+                if (openingTime.isBlank() || closingTime.isBlank() ||
+                    interval <= 0 || maxCapacity <= 0
+                ) {
+                    onComplete?.invoke(false, "ข้อมูลเวลาเปิด-ปิดหรือความจุร้านใน store_config ไม่ถูกต้อง")
+                    return@addOnSuccessListener
+                }
+
+                if (playMode == "fullDay" && !allowFullDay) {
+                    onComplete?.invoke(false, "ร้านไม่อนุญาตให้จองแบบเต็มวัน")
+                    return@addOnSuccessListener
+                }
+
+                val normalizedStart = if (playMode == "fullDay") openingTime else startTime
+                val normalizedEnd = if (playMode == "fullDay") closingTime else endTime
+
+                val slots = createCapacitySlots(
+                    startTime = normalizedStart,
+                    endTime = normalizedEnd,
+                    openingTime = openingTime,
+                    closingTime = closingTime,
+                    intervalMinutes = interval
                 )
-                return@reserveUniqueBookingId
-            }
 
-            val booking = BookingData(
-                bookingId = bookingId,
-                selectedDate = selectedDate,
-                startTime = normalizedStart,
-                endTime = normalizedEnd,
-                selectedTable = selectedTable.distinct(),
-                playerCount = playerCount,
-                gameName = gameName,
-                contactName = contactName,
-                contactPhone = contactPhone,
-                playMode = playMode,
-                status = "รอการยืนยัน",
-                userId = userId,
-                gameId = gameId
-            )
+                if (slots.isEmpty()) {
+                    onComplete?.invoke(false, "ช่วงเวลาที่เลือกไม่ถูกต้อง หรือไม่ตรงกับช่วงเวลาที่ร้านกำหนด")
+                    return@addOnSuccessListener
+                }
 
-            // ล็อกโต๊ะก่อนบันทึก Booking
-            acquireLocks(
-                requests = lockRequests,
-                bookingId = bookingId,
-                userId = userId,
-                onComplete = { success, lockError ->
+                if (playerCount > maxCapacity) {
+                    onComplete?.invoke(false, "จำนวนผู้เล่นเกินความจุสูงสุดของร้าน ($maxCapacity คน)")
+                    return@addOnSuccessListener
+                }
 
-                    if (!success) {
-                        onComplete?.invoke(
-                            false,
-                            lockError ?: "โต๊ะหรือช่วงเวลานี้ถูกจองแล้ว"
-                        )
-                        return@acquireLocks
+                reserveUniqueBookingId { bookingId, idError ->
+                    if (bookingId == null) {
+                        onComplete?.invoke(false, idError ?: "ไม่สามารถสร้าง Booking ID ได้")
+                        return@reserveUniqueBookingId
                     }
 
-                    saveBooking(booking) { saved, saveError ->
+                    val capacityRequest = CapacityRequest(
+                        dateKey = dateKey,
+                        slots = slots,
+                        playerCount = playerCount,
+                        maxCapacity = maxCapacity
+                    )
 
-                        if (saved) {
-                            currentBooking = booking
-                            onComplete?.invoke(true, null)
-                        } else {
-                            // บันทึก Booking ไม่สำเร็จ คืนล็อกที่ได้มา
-                            releaseLocks(
-                                requests = lockRequests,
-                                bookingId = bookingId,
-                                userId = userId
-                            ) { lockReleased, lockError ->
+                    reserveCapacity(capacityRequest, bookingId) { reserved, capacityError ->
+                        if (!reserved) {
+                            onComplete?.invoke(false, capacityError ?: "ไม่สามารถสำรองจำนวนที่นั่งได้")
+                            return@reserveCapacity
+                        }
 
-                                val message = if (lockReleased) {
-                                    saveError ?: "ไม่สามารถบันทึกการจองได้"
-                                } else {
-                                    "บันทึกการจองไม่สำเร็จ และคืน Lock ไม่ครบ: $lockError"
+                        val booking = BookingData(
+                            bookingId = bookingId,
+                            selectedDate = selectedDate,
+                            startTime = normalizedStart,
+                            endTime = normalizedEnd,
+                            selectedTable = emptyList(),
+                            playerCount = playerCount,
+                            gameName = gameName,
+                            contactName = contactName,
+                            contactPhone = contactPhone,
+                            playMode = playMode,
+                            status = "รอการยืนยัน",
+                            userId = userId,
+                            gameId = gameId,
+                            assignedTable = ""
+                        )
+
+                        saveBooking(booking, dateKey, slots) { saved, saveError ->
+                            if (saved) {
+                                currentBooking = booking
+                                onComplete?.invoke(true, null)
+                            } else {
+                                // หากบันทึก Booking ไม่สำเร็จ ต้องคืน Capacity ที่เพิ่งสำรอง
+                                releaseCapacity(dateKey, slots, bookingId) { released, releaseError ->
+                                    val message = if (released) {
+                                        saveError ?: "ไม่สามารถบันทึกการจองได้"
+                                    } else {
+                                        "บันทึกการจองไม่สำเร็จ และคืน Capacity ไม่ครบ: $releaseError"
+                                    }
+                                    onComplete?.invoke(false, message)
                                 }
-
-                                onComplete?.invoke(false, message)
                             }
                         }
                     }
                 }
-            )
-        }
-    }
-
-    // =========================
-    // CREATE LOCK REQUESTS
-    // =========================
-
-    private fun createLockRequests(
-        selectedDate: String,
-        startTime: String,
-        endTime: String,
-        selectedTables: List<String>
-    ): List<LockRequest> {
-
-        val dateKey = normalizeDate(selectedDate) ?: return emptyList()
-
-        val startHour = startTimeToHour(startTime) ?: return emptyList()
-        val endHour = startTimeToHour(endTime) ?: return emptyList()
-
-        if (startHour < 15 || endHour > 22 || startHour >= endHour) {
-            return emptyList()
-        }
-
-        val requests = mutableListOf<LockRequest>()
-
-        selectedTables.distinct().sorted().forEach { tableId ->
-
-            for (hour in startHour until endHour) {
-
-                val timeSlot = String.format(
-                    Locale.US,
-                    "%02d_00",
-                    hour
-                )
-
-                requests.add(
-                    LockRequest(
-                        dateKey = dateKey,
-                        tableId = tableId,
-                        timeSlot = timeSlot
-                    )
-                )
             }
-        }
-
-        return requests
-    }
-
-    private fun normalizeDate(date: String): String? {
-
-        val formats = listOf(
-            "d/M/yyyy",
-            "dd/MM/yyyy",
-            "yyyy-MM-dd"
-        )
-
-        for (format in formats) {
-
-            try {
-                val formatter = SimpleDateFormat(format, Locale.US)
-                formatter.isLenient = false
-
-                val parsedDate = formatter.parse(date) ?: continue
-
-                return SimpleDateFormat(
-                    "yyyy-MM-dd",
-                    Locale.US
-                ).format(parsedDate)
-
-            } catch (_: Exception) {
-                // ทดลองรูปแบบวันที่ถัดไป
+            .addOnFailureListener { error ->
+                onComplete?.invoke(false, error.message ?: "อ่านการตั้งค่าร้านไม่สำเร็จ")
             }
-        }
-
-        return null
     }
 
-    private fun startTimeToHour(time: String): Int? {
-
+    private fun parseTimeToMinutes(time: String): Int? {
         return try {
             val parts = time.split(":")
             if (parts.size != 2) return null
-
             val hour = parts[0].toInt()
             val minute = parts[1].toInt()
-
-            if (hour !in 0..23 || minute != 0) {
-                null
-            } else {
-                hour
-            }
-
+            if (hour !in 0..23 || minute !in 0..59) null
+            else hour * 60 + minute
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun createCapacitySlots(
+        startTime: String,
+        endTime: String,
+        openingTime: String,
+        closingTime: String,
+        intervalMinutes: Int
+    ): List<String> {
+        val start = parseTimeToMinutes(startTime) ?: return emptyList()
+        val end = parseTimeToMinutes(endTime) ?: return emptyList()
+        val opening = parseTimeToMinutes(openingTime) ?: return emptyList()
+        val closing = parseTimeToMinutes(closingTime) ?: return emptyList()
+
+        if (intervalMinutes <= 0 || start < opening || end > closing ||
+            start >= end || (start - opening) % intervalMinutes != 0 ||
+            (end - opening) % intervalMinutes != 0
+        ) return emptyList()
+
+        val slots = mutableListOf<String>()
+        var minute = start
+        while (minute < end) {
+            val hour = minute / 60
+            val min = minute % 60
+            slots.add(String.format(Locale.US, "%02d:%02d", hour, min))
+            minute += intervalMinutes
+        }
+        return slots
+    }
+
+    private fun normalizeDate(date: String): String? {
+        val formats = listOf("d/M/yyyy", "dd/MM/yyyy", "yyyy-MM-dd")
+        for (format in formats) {
+            try {
+                val formatter = SimpleDateFormat(format, Locale.US)
+                formatter.isLenient = false
+                val parsedDate = formatter.parse(date) ?: continue
+                return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(parsedDate)
+            } catch (_: Exception) {
+                // ลองรูปแบบวันที่ถัดไป
+            }
+        }
+        return null
+    }
+
+    /**
+     * โครงสร้างข้อมูล:
+     * booking_capacity/{yyyy-MM-dd}/{HH:mm}/{BookingID} = จำนวนผู้เล่น
+     *
+     * ทำ Transaction ที่ระดับวันที่ เพื่อให้การจองหลายช่วงเวลาเป็น atomic
+     * และป้องกันการจองพร้อมกันจนเกินความจุใน slot ใด slot หนึ่ง
+     */
+    private fun reserveCapacity(
+        request: CapacityRequest,
+        bookingId: String,
+        onComplete: (Boolean, String?) -> Unit
+    ) {
+        val dateReference = database.child("booking_capacity").child(request.dateKey)
+
+        dateReference.runTransaction(object : Transaction.Handler {
+            override fun doTransaction(currentData: MutableData): Transaction.Result {
+                for (slot in request.slots) {
+                    val slotData = currentData.child(slot)
+                    val existing = slotData.child(bookingId).getValue(Int::class.java)
+
+                    if (existing == null) {
+                        var occupied = 0
+                        for (bookingEntry in slotData.children) {
+                            occupied += bookingEntry.getValue(Int::class.java) ?: 0
+                        }
+                        if (occupied + request.playerCount > request.maxCapacity) {
+                            return Transaction.abort()
+                        }
+                    }
+                }
+
+                for (slot in request.slots) {
+                    currentData.child(slot).child(bookingId).value = request.playerCount
+                }
+                return Transaction.success(currentData)
+            }
+
+            override fun onComplete(
+                error: DatabaseError?,
+                committed: Boolean,
+                currentData: DataSnapshot?
+            ) {
+                when {
+                    error != null -> onComplete(false, error.message)
+                    committed -> onComplete(true, null)
+                    else -> onComplete(
+                        false,
+                        "ช่วงเวลาที่เลือกมีผู้จองเต็มแล้ว หรือจำนวนที่นั่งคงเหลือไม่เพียงพอ"
+                    )
+                }
+            }
+        }, false)
+    }
+
+    private fun releaseCapacity(
+        dateKey: String,
+        slots: List<String>,
+        bookingId: String,
+        onComplete: (Boolean, String?) -> Unit
+    ) {
+        val dateReference = database.child("booking_capacity").child(dateKey)
+
+        dateReference.runTransaction(object : Transaction.Handler {
+            override fun doTransaction(currentData: MutableData): Transaction.Result {
+                for (slot in slots) {
+                    currentData.child(slot).child(bookingId).value = null
+                    if (currentData.child(slot).childrenCount == 0L) {
+                        currentData.child(slot).value = null
+                    }
+                }
+                return Transaction.success(currentData)
+            }
+
+            override fun onComplete(
+                error: DatabaseError?,
+                committed: Boolean,
+                currentData: DataSnapshot?
+            ) {
+                if (error != null) onComplete(false, error.message)
+                else onComplete(committed, if (committed) null else "ไม่สามารถคืน Capacity ได้")
+            }
+        }, false)
     }
 
     // =========================
@@ -306,194 +368,15 @@ object BookingManager {
     }
 
     // =========================
-    // ACQUIRE LOCKS
-    // =========================
-
-    private fun acquireLocks(
-        requests: List<LockRequest>,
-        bookingId: String,
-        userId: String,
-        onComplete: (Boolean, String?) -> Unit
-    ) {
-
-        val acquiredLocks = mutableListOf<LockRequest>()
-
-        fun acquireNext(index: Int) {
-
-            if (index >= requests.size) {
-                onComplete(true, null)
-                return
-            }
-
-            val request = requests[index]
-
-            val lockReference = database
-                .child("booking_locks")
-                .child(request.dateKey)
-                .child(request.tableId)
-                .child(request.timeSlot)
-
-            lockReference.runTransaction(
-                object : Transaction.Handler {
-
-                    override fun doTransaction(
-                        currentData: MutableData
-                    ): Transaction.Result {
-
-                        // มีคนล็อกช่องนี้แล้ว
-                        if (currentData.value != null) {
-                            return Transaction.abort()
-                        }
-
-                        currentData.value = mapOf(
-                            "ID_User" to userId,
-                            "ID_Booking" to bookingId
-                        )
-
-                        return Transaction.success(currentData)
-                    }
-
-                    override fun onComplete(
-                        error: DatabaseError?,
-                        committed: Boolean,
-                        currentData: DataSnapshot?
-                    ) {
-
-                        if (error == null && committed) {
-
-                            acquiredLocks.add(request)
-                            acquireNext(index + 1)
-
-                        } else {
-
-                            // ล็อกไม่สำเร็จ คืนล็อกก่อนหน้าทั้งหมด
-                            releaseLocks(
-                                requests = acquiredLocks,
-                                bookingId = bookingId,
-                                userId = userId
-                            ) { releaseSuccess, releaseError ->
-
-                                val message = if (releaseSuccess) {
-                                    error?.message ?: "โต๊ะหรือช่วงเวลานี้ถูกจองแล้ว"
-                                } else {
-                                    "ไม่สามารถล็อกโต๊ะได้ และคืน Lock ไม่ครบ: $releaseError"
-                                }
-
-                                onComplete(false, message)
-                            }
-                        }
-                    }
-                },
-                false
-            )
-        }
-
-        acquireNext(0)
-    }
-
-    // =========================
-    // RELEASE LOCKS
-    // =========================
-
-    private fun releaseLocks(
-        requests: List<LockRequest>,
-        bookingId: String,
-        userId: String,
-        onComplete: (Boolean, String?) -> Unit
-    ) {
-
-        if (requests.isEmpty()) {
-            onComplete(true, null)
-            return
-        }
-
-        var completedCount = 0
-        val errors = mutableListOf<String>()
-
-        requests.forEach { request ->
-
-            val lockReference = database
-                .child("booking_locks")
-                .child(request.dateKey)
-                .child(request.tableId)
-                .child(request.timeSlot)
-
-            lockReference.runTransaction(
-                object : Transaction.Handler {
-
-                    override fun doTransaction(
-                        currentData: MutableData
-                    ): Transaction.Result {
-
-                        // ไม่มี Lock อยู่แล้ว ถือว่าปลดเรียบร้อย
-                        if (currentData.value == null) {
-                            return Transaction.success(currentData)
-                        }
-
-                        val currentUser = currentData
-                            .child("ID_User")
-                            .getValue(String::class.java)
-
-                        val currentBooking = currentData
-                            .child("ID_Booking")
-                            .getValue(String::class.java)
-
-                        // ลบเฉพาะ Lock ของ Booking และ User นี้เท่านั้น
-                        if (
-                            currentUser == userId &&
-                            currentBooking == bookingId
-                        ) {
-                            currentData.value = null
-                            return Transaction.success(currentData)
-                        }
-
-                        // ไม่ลบ Lock ที่เป็นของ Booking อื่น
-                        return Transaction.abort()
-                    }
-
-                    override fun onComplete(
-                        error: DatabaseError?,
-                        committed: Boolean,
-                        currentData: DataSnapshot?
-                    ) {
-
-                        if (error != null) {
-                            errors.add(
-                                "${request.tableId}/${request.timeSlot}: ${error.message}"
-                            )
-                        } else if (!committed) {
-                            errors.add(
-                                "${request.tableId}/${request.timeSlot}: Lock ไม่ตรงกับ Booking นี้"
-                            )
-                        }
-
-                        completedCount++
-
-                        if (completedCount == requests.size) {
-                            if (errors.isEmpty()) {
-                                onComplete(true, null)
-                            } else {
-                                onComplete(false, errors.joinToString("\n"))
-                            }
-                        }
-                    }
-                },
-                false
-            )
-        }
-    }
-
-    // =========================
     // SAVE BOOKING
     // =========================
 
     private fun saveBooking(
         booking: BookingData,
+        capacityDateKey: String,
+        capacitySlots: List<String>,
         onComplete: (Boolean, String?) -> Unit
     ) {
-
-        val bookingKey = booking.bookingId
-
         val bookingData = mapOf(
             "ID_Booking" to booking.bookingId,
             "ID_User" to booking.userId,
@@ -506,57 +389,18 @@ object BookingManager {
             "End_Time" to booking.endTime,
             "Contact_Name" to booking.contactName,
             "Contact_Phone" to booking.contactPhone,
-            "Status" to booking.status
-        )
-
-        val availabilityData = mapOf(
-            "ID_User" to booking.userId,
-            "Selected_Date" to booking.selectedDate,
-            "Start_Time" to booking.startTime,
-            "End_Time" to booking.endTime,
             "Status" to booking.status,
-            "Tables" to booking.selectedTable.associateWith { true }
+            "Assigned_Table" to booking.assignedTable,
+            "Capacity_DateKey" to capacityDateKey,
+            "Capacity_Slots" to capacitySlots
         )
 
         database.child("bookings")
-            .child(bookingKey)
+            .child(booking.bookingId)
             .setValue(bookingData)
-            .addOnSuccessListener {
-
-                val updates = mutableMapOf<String, Any?>()
-
-                updates["booking_availability/$bookingKey"] =
-                    availabilityData
-
-                booking.selectedTable.forEach { tableId ->
-                    updates["bookings_table/$bookingKey/$tableId"] = true
-                }
-
-                database.updateChildren(updates)
-                    .addOnSuccessListener {
-                        onComplete(true, null)
-                    }
-                    .addOnFailureListener { error ->
-
-                        database.child("bookings")
-                            .child(bookingKey)
-                            .removeValue()
-                            .addOnCompleteListener {
-
-                                onComplete(
-                                    false,
-                                    error.message
-                                        ?: "ไม่สามารถบันทึกข้อมูลโต๊ะได้"
-                                )
-                            }
-                    }
-            }
+            .addOnSuccessListener { onComplete(true, null) }
             .addOnFailureListener { error ->
-
-                onComplete(
-                    false,
-                    error.message ?: "ไม่สามารถบันทึกการจองได้"
-                )
+                onComplete(false, error.message ?: "ไม่สามารถบันทึกการจองได้")
             }
     }
 
@@ -567,7 +411,6 @@ object BookingManager {
     fun getUserBookings(
         onComplete: (List<BookingData>, String?) -> Unit
     ) {
-
         val userId = FirebaseAuth.getInstance().currentUser?.uid
 
         if (userId.isNullOrEmpty()) {
@@ -575,150 +418,79 @@ object BookingManager {
             return
         }
 
-        database.child("bookings")
-            .orderByChild("ID_User")
-            .equalTo(userId)
-            .addListenerForSingleValueEvent(
-                object : ValueEventListener {
+        database.child("users").child(userId).child("ID_Role")
+            .get()
+            .addOnSuccessListener { roleSnapshot ->
+                val isStaff = roleSnapshot.getValue(String::class.java) == "Staff"
 
-                    override fun onDataChange(snapshot: DataSnapshot) {
-
-                        val bookingSnapshots = snapshot.children.toList()
-
-                        if (bookingSnapshots.isEmpty()) {
-                            onComplete(emptyList(), null)
-                            return
-                        }
-
-                        val result = mutableListOf<BookingData>()
-                        var completedCount = 0
-                        var hasError = false
-
-                        bookingSnapshots.forEach { bookingSnapshot ->
-
-                            val bookingId = bookingSnapshot
-                                .child("ID_Booking")
-                                .getValue(String::class.java) ?: ""
-
-                            if (bookingId.isBlank()) {
-
-                                completedCount++
-
-                                if (completedCount == bookingSnapshots.size) {
-                                    onComplete(result, null)
-                                }
-
-                                return@forEach
-                            }
-
-                            database.child("bookings_table")
-                                .child(bookingId)
-                                .addListenerForSingleValueEvent(
-                                    object : ValueEventListener {
-
-                                        override fun onDataChange(
-                                            tableSnapshot: DataSnapshot
-                                        ) {
-
-                                            if (hasError) return
-
-                                            val selectedTables =
-                                                tableSnapshot.children.mapNotNull {
-                                                    it.key
-                                                }
-
-                                            val booking = BookingData(
-                                                bookingId = bookingId,
-
-                                                selectedDate = bookingSnapshot
-                                                    .child("Selected_Date")
-                                                    .getValue(String::class.java) ?: "",
-
-                                                startTime = bookingSnapshot
-                                                    .child("Start_Time")
-                                                    .getValue(String::class.java) ?: "",
-
-                                                endTime = bookingSnapshot
-                                                    .child("End_Time")
-                                                    .getValue(String::class.java) ?: "",
-
-                                                selectedTable = selectedTables,
-
-                                                playerCount = bookingSnapshot
-                                                    .child("Player_Count")
-                                                    .getValue(Int::class.java) ?: 0,
-
-                                                gameName = bookingSnapshot
-                                                    .child("Game_Name")
-                                                    .getValue(String::class.java) ?: "",
-
-                                                contactName = bookingSnapshot
-                                                    .child("Contact_Name")
-                                                    .getValue(String::class.java) ?: "",
-
-                                                contactPhone = bookingSnapshot
-                                                    .child("Contact_Phone")
-                                                    .getValue(String::class.java) ?: "",
-
-                                                playMode = bookingSnapshot
-                                                    .child("Play_Mode")
-                                                    .getValue(String::class.java) ?: "hourly",
-
-                                                status = bookingSnapshot
-                                                    .child("Status")
-                                                    .getValue(String::class.java) ?: "",
-
-                                                userId = userId,
-
-                                                gameId = bookingSnapshot
-                                                    .child("ID_Game")
-                                                    .getValue(String::class.java) ?: ""
-                                            )
-
-                                            result.add(booking)
-                                            completedCount++
-
-                                            if (completedCount == bookingSnapshots.size) {
-                                                onComplete(result, null)
-                                            }
-                                        }
-
-                                        override fun onCancelled(
-                                            error: DatabaseError
-                                        ) {
-
-                                            if (hasError) return
-
-                                            hasError = true
-                                            onComplete(emptyList(), error.message)
-                                        }
-                                    }
-                                )
-                        }
-                    }
-
-                    override fun onCancelled(error: DatabaseError) {
-                        onComplete(emptyList(), error.message)
-                    }
+                val query = if (isStaff) {
+                    database.child("bookings")
+                } else {
+                    database.child("bookings")
+                        .orderByChild("ID_User")
+                        .equalTo(userId)
                 }
-            )
+
+                query.get()
+                    .addOnSuccessListener { snapshot ->
+                        val result = snapshot.children.mapNotNull { item ->
+                            val bookingId = item.child("ID_Booking")
+                                .getValue(String::class.java) ?: item.key ?: return@mapNotNull null
+
+                            val ownerId = item.child("ID_User")
+                                .getValue(String::class.java).orEmpty()
+
+                            BookingData(
+                                bookingId = bookingId,
+                                selectedDate = item.child("Selected_Date")
+                                    .getValue(String::class.java) ?: "",
+                                startTime = item.child("Start_Time")
+                                    .getValue(String::class.java) ?: "",
+                                endTime = item.child("End_Time")
+                                    .getValue(String::class.java) ?: "",
+                                selectedTable = emptyList(),
+                                playerCount = item.child("Player_Count")
+                                    .getValue(Int::class.java) ?: 0,
+                                gameName = item.child("Game_Name")
+                                    .getValue(String::class.java) ?: "",
+                                contactName = item.child("Contact_Name")
+                                    .getValue(String::class.java) ?: "",
+                                contactPhone = item.child("Contact_Phone")
+                                    .getValue(String::class.java) ?: "",
+                                playMode = item.child("Play_Mode")
+                                    .getValue(String::class.java) ?: "hourly",
+                                status = item.child("Status")
+                                    .getValue(String::class.java) ?: "",
+                                userId = ownerId,
+                                gameId = item.child("ID_Game")
+                                    .getValue(String::class.java) ?: "",
+                                assignedTable = item.child("Assigned_Table")
+                                    .getValue(String::class.java) ?: ""
+                            )
+                        }.sortedByDescending { it.selectedDate }
+
+                        onComplete(result, null)
+                    }
+                    .addOnFailureListener { error ->
+                        onComplete(emptyList(), error.message ?: "โหลดรายการจองไม่สำเร็จ")
+                    }
+            }
+            .addOnFailureListener { error ->
+                onComplete(emptyList(), error.message ?: "ตรวจสอบสิทธิ์ผู้ใช้ไม่สำเร็จ")
+            }
     }
 
     // =========================
     // CANCEL BOOKING
     // =========================
 
-
-
-
     fun cancelBooking(
         bookingId: String,
         onComplete: (Boolean, String?) -> Unit
     ) {
-
         val userId = FirebaseAuth.getInstance().currentUser?.uid
 
-        if (userId.isNullOrEmpty()) {
+        if (userId.isNullOrBlank()) {
             onComplete(false, "กรุณาเข้าสู่ระบบก่อน")
             return
         }
@@ -728,144 +500,45 @@ object BookingManager {
             return
         }
 
-        // ค้นหา Booking ของผู้ใช้
-        database.child("bookings")
-            .orderByChild("ID_User")
-            .equalTo(userId)
-            .addListenerForSingleValueEvent(
-                object : ValueEventListener {
-
-                    override fun onDataChange(snapshot: DataSnapshot) {
-
-                        val bookingSnapshot = snapshot.children
-                            .firstOrNull { it.key == bookingId }
-
-                        if (bookingSnapshot == null) {
-                            onComplete(false, "ไม่พบข้อมูลการจอง")
-                            return
-                        }
-
-                        val ownerId = bookingSnapshot
-                            .child("ID_User")
-                            .getValue(String::class.java)
-
-                        if (ownerId != userId) {
-                            onComplete(
-                                false,
-                                "คุณไม่มีสิทธิ์ยกเลิกการจองนี้"
-                            )
-                            return
-                        }
-
-                        val selectedDate = bookingSnapshot
-                            .child("Selected_Date")
-                            .getValue(String::class.java) ?: ""
-
-                        val startTime = bookingSnapshot
-                            .child("Start_Time")
-                            .getValue(String::class.java) ?: ""
-
-                        val endTime = bookingSnapshot
-                            .child("End_Time")
-                            .getValue(String::class.java) ?: ""
-
-                        // อ่านโต๊ะที่ถูกจองก่อนลบข้อมูล Booking
-                        database.child("bookings_table")
-                            .child(bookingId)
-                            .addListenerForSingleValueEvent(
-                                object : ValueEventListener {
-
-                                    override fun onDataChange(
-                                        tableSnapshot: DataSnapshot
-                                    ) {
-
-                                        val tables = tableSnapshot.children
-                                            .mapNotNull { it.key }
-
-                                        if (tables.isEmpty()) {
-                                            onComplete(
-                                                false,
-                                                "ไม่พบข้อมูลโต๊ะที่จอง ไม่สามารถระบุ Lock ที่ต้องปลดได้"
-                                            )
-                                            return
-                                        }
-
-                                        // สร้างรายการ Lock ที่ต้องปลด
-                                        val lockRequests = createLockRequests(
-                                            selectedDate = selectedDate,
-                                            startTime = startTime,
-                                            endTime = endTime,
-                                            selectedTables = tables
-                                        )
-
-                                        if (lockRequests.isEmpty()) {
-                                            onComplete(
-                                                false,
-                                                "วันที่หรือช่วงเวลาของ Booking ไม่ถูกต้อง จึงไม่สามารถปลด Lock ได้"
-                                            )
-                                            return
-                                        }
-
-                                        // ปลด Lock ก่อนลบข้อมูล Booking
-                                        releaseLocks(
-                                            requests = lockRequests,
-                                            bookingId = bookingId,
-                                            userId = userId
-                                        ) { releaseSuccess, releaseError ->
-
-                                            if (!releaseSuccess) {
-                                                onComplete(
-                                                    false,
-                                                    "ไม่สามารถปลด Lock ได้:\n$releaseError"
-                                                )
-                                                return@releaseLocks
-                                            }
-
-                                            // ลบข้อมูล Booking หลังจากปลด Lock สำเร็จแล้ว
-                                            // เก็บ booking_id_registry ไว้เพื่อป้องกัน ID ซ้ำ
-                                            val updates = hashMapOf<String, Any?>(
-                                                "bookings/$bookingId" to null,
-                                                "bookings_table/$bookingId" to null,
-                                                "booking_availability/$bookingId" to null,
-                                                "booking_id_registry/$bookingId" to null
-                                            )
-
-                                            database.updateChildren(updates)
-                                                .addOnSuccessListener {
-
-                                                    if (currentBooking?.bookingId == bookingId) {
-                                                        currentBooking = null
-                                                    }
-
-                                                    onComplete(true, null)
-                                                }
-                                                .addOnFailureListener { error ->
-                                                    onComplete(
-                                                        false,
-                                                        "ปลด Lock สำเร็จแล้ว แต่ลบข้อมูล Booking ไม่สำเร็จ: ${error.message}"
-                                                    )
-                                                }
-                                        }
-                                    }
-
-                                    override fun onCancelled(
-                                        error: DatabaseError
-                                    ) {
-                                        onComplete(false, error.message)
-                                    }
-                                }
-                            )
-                    }
-
-                    override fun onCancelled(
-                        error: DatabaseError
-                    ) {
-                        onComplete(false, error.message)
-                    }
+        val bookingRef = database.child("bookings").child(bookingId)
+        bookingRef.get()
+            .addOnSuccessListener { snapshot ->
+                if (!snapshot.exists()) {
+                    onComplete(false, "ไม่พบข้อมูลการจอง")
+                    return@addOnSuccessListener
                 }
-            )
-    }
 
+                val ownerId = snapshot.child("ID_User")
+                    .getValue(String::class.java)
+
+                if (ownerId != userId) {
+                    onComplete(false, "คุณไม่มีสิทธิ์ยกเลิกการจองนี้")
+                    return@addOnSuccessListener
+                }
+
+                val currentStatus = snapshot.child("Status")
+                    .getValue(String::class.java).orEmpty()
+
+                if (currentStatus == "ยกเลิกแล้ว" || currentStatus == "Cancelled") {
+                    onComplete(false, "รายการนี้ถูกยกเลิกไปแล้ว")
+                    return@addOnSuccessListener
+                }
+
+                bookingRef.child("Status").setValue("ยกเลิกแล้ว")
+                    .addOnSuccessListener {
+                        if (currentBooking?.bookingId == bookingId) {
+                            currentBooking = null
+                        }
+                        onComplete(true, null)
+                    }
+                    .addOnFailureListener { error ->
+                        onComplete(false, error.message ?: "ยกเลิกการจองไม่สำเร็จ")
+                    }
+            }
+            .addOnFailureListener { error ->
+                onComplete(false, error.message ?: "อ่านข้อมูลการจองไม่สำเร็จ")
+            }
+    }
 
     // =========================
     // CLEAR CURRENT BOOKING

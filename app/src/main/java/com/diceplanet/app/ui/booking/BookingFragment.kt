@@ -335,7 +335,7 @@ class BookingFragment : Fragment() {
                 }
 
             tvBookingTable.text =
-                "โต๊ะ: ${formatSelectedTables(booking.selectedTable)}"
+                "โต๊ะ: ${if (booking.assignedTable.isBlank()) "รอพนักงานจัดโต๊ะ" else booking.assignedTable}"
 
             tvBookingGame.text =
                 "เกม: ${booking.gameName}"
@@ -513,7 +513,7 @@ class BookingFragment : Fragment() {
             }
 
         tvDialogTable.text =
-            "โต๊ะ: ${formatSelectedTables(booking.selectedTable)}"
+            "โต๊ะ: ${if (booking.assignedTable.isBlank()) "รอพนักงานจัดโต๊ะ" else booking.assignedTable}"
 
         tvDialogPlayers.text =
             "${booking.playerCount} คน"

@@ -598,7 +598,7 @@ class Booking1_1Fragment : Fragment() {
                 return@setOnClickListener
             }
 
-            // ถ้าข้อมูลครบ → ไปหน้าเลือกโต๊ะ
+            // ถ้าข้อมูลครบ → ไปหน้าเลือกบอร์ดเกม
             val bundle = Bundle().apply {
                 putString("selectedDate", selectedDate)
                 putString("startTime", startTime)
@@ -608,7 +608,7 @@ class Booking1_1Fragment : Fragment() {
             }
 
             findNavController().navigate(
-                R.id.booking1_2Fragment,
+                R.id.booking1_3Fragment,
                 bundle
             )
         }

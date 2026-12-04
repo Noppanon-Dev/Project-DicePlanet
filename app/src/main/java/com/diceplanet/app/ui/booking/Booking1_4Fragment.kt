@@ -19,8 +19,6 @@ class Booking1_4Fragment : Fragment() {
     private var selectedDate = ""
     private var startTime = ""
     private var endTime = ""
-    private var selectedTable = ""
-    private var selectedTables = arrayListOf<String>()
     private var playerCount = 0
     private var gameName = ""
     private var gameId = ""
@@ -31,7 +29,6 @@ class Booking1_4Fragment : Fragment() {
 
     private lateinit var tvSelectedDate: TextView
     private lateinit var tvSelectedTime: TextView
-    private lateinit var tvSelectedTable: TextView
     private lateinit var tvPlayerCount: TextView
     private lateinit var tvSelectedGame: TextView
     private lateinit var tvContactName: TextView
@@ -53,21 +50,6 @@ class Booking1_4Fragment : Fragment() {
         endTime =
             arguments?.getString("endTime") ?: ""
 
-        selectedTable =
-            arguments?.getString("selectedTable") ?: ""
-
-        selectedTables =
-            arguments?.getStringArrayList("selectedTables")
-                ?: arrayListOf()
-
-        if (selectedTables.isEmpty() && selectedTable.isNotEmpty()) {
-            selectedTables = ArrayList(
-                selectedTable
-                    .split("+")
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-            )
-        }
 
         playMode =
             arguments?.getString("playMode") ?: "hourly"
@@ -123,9 +105,6 @@ class Booking1_4Fragment : Fragment() {
         tvSelectedTime =
             view.findViewById(R.id.tvSelectedTime)
 
-        tvSelectedTable =
-            view.findViewById(R.id.tvSelectedTable)
-
         tvPlayerCount =
             view.findViewById(R.id.tvPlayerCount)
 
@@ -152,22 +131,6 @@ class Booking1_4Fragment : Fragment() {
             "$startTime - $endTime"
         }
 
-        tvSelectedTable.text =
-            if (selectedTables.isEmpty()) {
-                "-"
-            } else {
-                selectedTables.joinToString(" + ") { tableId ->
-                    val tableNumber = tableId
-                        .removePrefix("T")
-                        .toIntOrNull()
-
-                    if (tableNumber != null) {
-                        "โต๊ะ $tableNumber"
-                    } else {
-                        tableId
-                    }
-                }
-            }
 
         tvPlayerCount.text =
             if (playerCount > 0) {
@@ -223,7 +186,7 @@ class Booking1_4Fragment : Fragment() {
                 selectedDate = selectedDate,
                 startTime = startTime,
                 endTime = endTime,
-                selectedTable = selectedTables.toList(),
+                selectedTable = emptyList(),
                 playerCount = playerCount,
                 gameName = gameName,
                 contactName = contactName,

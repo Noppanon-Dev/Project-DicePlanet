@@ -64,8 +64,6 @@ class Booking1_3Fragment : Fragment() {
     private var selectedDate = ""
     private var startTime = ""
     private var endTime = ""
-    private var selectedTable = ""
-    private var selectedTables = arrayListOf<String>()
     private var playerCount = 0
     private var playMode = "hourly"
 
@@ -114,14 +112,10 @@ class Booking1_3Fragment : Fragment() {
         selectedDate = arguments?.getString("selectedDate") ?: ""
         startTime = arguments?.getString("startTime") ?: ""
         endTime = arguments?.getString("endTime") ?: ""
-        selectedTable = arguments?.getString("selectedTable") ?: ""
 
         playerCount = arguments?.getInt("playerCount", 0) ?: 0
         playMode = arguments?.getString("playMode") ?: "hourly"
 
-        selectedTables =
-            arguments?.getStringArrayList("selectedTables")
-                ?: arrayListOf()
     }
 
     override fun onCreateView(
@@ -437,13 +431,6 @@ class Booking1_3Fragment : Fragment() {
             putString("selectedDate", selectedDate)
             putString("startTime", startTime)
             putString("endTime", endTime)
-            putString("selectedTable", selectedTable)
-
-            putStringArrayList(
-                "selectedTables",
-                ArrayList(selectedTables)
-            )
-
             putInt("playerCount", playerCount)
             putString("playMode", playMode)
         }

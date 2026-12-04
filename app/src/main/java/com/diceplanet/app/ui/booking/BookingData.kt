@@ -1,4 +1,3 @@
-
 package com.diceplanet.app.ui.booking
 
 data class BookingData(
@@ -16,5 +15,8 @@ data class BookingData(
 
     // ข้อมูลผู้ใช้และเกม
     val userId: String = "",
-    val gameId: String = ""
+    val gameId: String = "",
+
+    // โต๊ะที่ Staff จัดให้ (ไม่ใช่โต๊ะที่ลูกค้าเลือกตอนจอง)
+    val assignedTable: String = ""
 )

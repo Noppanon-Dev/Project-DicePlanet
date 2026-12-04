@@ -7,8 +7,6 @@
     android:layout_height="match_parent"
     android:background="@android:color/white">
 
-    <!-- ==================== CONTENT ==================== -->
-
     <ScrollView
         android:id="@+id/scrollBookingSummary"
         android:layout_width="0dp"
@@ -28,8 +26,6 @@
             android:paddingEnd="24dp"
             android:paddingTop="12dp"
             android:paddingBottom="30dp">
-
-            <!-- ==================== HEADER ==================== -->
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -54,11 +50,7 @@
                     android:textColor="@android:color/black"
                     android:textSize="20sp"
                     android:textStyle="bold" />
-
             </LinearLayout>
-
-
-            <!-- ==================== BOOKING SUMMARY ==================== -->
 
             <TextView
                 android:layout_width="wrap_content"
@@ -68,7 +60,6 @@
                 android:textColor="@android:color/black"
                 android:textSize="20sp"
                 android:textStyle="bold" />
-
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -82,7 +73,6 @@
                 android:paddingBottom="14dp">
 
                 <!-- วันที่ -->
-
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="32dp"
@@ -105,12 +95,9 @@
                         android:textColor="@android:color/black"
                         android:textSize="16sp"
                         android:textStyle="bold" />
-
                 </LinearLayout>
 
-
                 <!-- เวลา -->
-
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="32dp"
@@ -133,40 +120,9 @@
                         android:textColor="@android:color/black"
                         android:textSize="16sp"
                         android:textStyle="bold" />
-
                 </LinearLayout>
-
-
-                <!-- โต๊ะ -->
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="32dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="โต๊ะ"
-                        android:textColor="#999999"
-                        android:textSize="16sp" />
-
-                    <TextView
-                        android:id="@+id/tvSelectedTable"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="-"
-                        android:textColor="@android:color/black"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                </LinearLayout>
-
 
                 <!-- จำนวนผู้เล่น -->
-
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="32dp"
@@ -177,7 +133,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="จำนวนผู้เข้าร่วม"
+                        android:text="จำนวนผู้เล่น"
                         android:textColor="#999999"
                         android:textSize="16sp" />
 
@@ -189,15 +145,13 @@
                         android:textColor="@android:color/black"
                         android:textSize="16sp"
                         android:textStyle="bold" />
-
                 </LinearLayout>
 
-
-                <!-- เกม -->
-
+                <!-- บอร์ดเกม -->
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="32dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="32dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -205,7 +159,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="เกม"
+                        android:text="บอร์ดเกม"
                         android:textColor="#999999"
                         android:textSize="16sp" />
 
@@ -217,14 +171,11 @@
                         android:textColor="@android:color/black"
                         android:textSize="16sp"
                         android:textStyle="bold" />
-
                 </LinearLayout>
 
             </LinearLayout>
 
-
-            <!-- ==================== CONTACT ==================== -->
-
+            <!-- ข้อมูลการติดต่อ -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -252,12 +203,9 @@
                     android:textColor="#FFB13B"
                     android:textSize="15sp"
                     android:textStyle="bold" />
-
             </LinearLayout>
 
-
             <!-- CONTACT CARD -->
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -270,7 +218,6 @@
                 android:paddingBottom="12dp">
 
                 <!-- ชื่อ -->
-
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="38dp"
@@ -293,12 +240,9 @@
                         android:textColor="@android:color/black"
                         android:textSize="16sp"
                         android:textStyle="bold" />
-
                 </LinearLayout>
 
-
                 <!-- เบอร์โทร -->
-
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="38dp"
@@ -321,24 +265,15 @@
                         android:textColor="@android:color/black"
                         android:textSize="16sp"
                         android:textStyle="bold" />
-
                 </LinearLayout>
-
             </LinearLayout>
-
-
-            <!-- ==================== SPACER ==================== -->
 
             <Space
                 android:layout_width="match_parent"
                 android:layout_height="100dp" />
 
         </LinearLayout>
-
     </ScrollView>
-
-
-    <!-- ==================== FIXED CONFIRM BUTTON ==================== -->
 
     <Button
         android:id="@+id/btnConfirmBooking"
