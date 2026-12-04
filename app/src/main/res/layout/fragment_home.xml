@@ -18,18 +18,18 @@
         android:paddingTop="42dp"
         android:paddingBottom="12dp">
 
-        <!-- HEADER -->
 
+        <!-- HEADER -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="60dp"
+            android:layout_height="68dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <!-- Logo ร้าน -->
             <FrameLayout
-                android:layout_width="46dp"
-                android:layout_height="46dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
                 android:background="@drawable/bg_logo_circle"
                 android:padding="2dp">
 
@@ -41,24 +41,40 @@
                     android:contentDescription="Dice Planet Logo"
                     android:scaleType="centerInside"
                     android:src="@drawable/dice_planet_logo_nobg"
-                    android:translationY="4dp"/>
+                    android:translationY="4dp" />
 
             </FrameLayout>
 
-            <!-- Login -->
-            <TextView
-                android:id="@+id/tvLogin"
+            <!-- User Information -->
+            <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="10dp"
-                android:translationY="6dp"
-                android:text="กรุณาเข้าสู่ระบบ"
-                android:textColor="#111111"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:clickable="true"
-                android:focusable="true" />
+                android:layout_marginStart="12dp"
+                android:orientation="vertical"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/tvLogin"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="กรุณาเข้าสู่ระบบ"
+                    android:textColor="#111111"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/tvRole"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Member"
+                    android:textColor="#888888"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+            </LinearLayout>
 
             <!-- Notification -->
             <ImageButton
@@ -70,8 +86,8 @@
                 android:scaleType="centerInside"
                 android:adjustViewBounds="true"
                 android:src="@drawable/ic_notification" />
-        </LinearLayout>
 
+        </LinearLayout>
 
         <!-- ANNOUNCEMENT / PROMOTION -->
 

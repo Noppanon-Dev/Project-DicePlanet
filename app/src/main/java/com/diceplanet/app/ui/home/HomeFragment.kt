@@ -11,6 +11,7 @@ import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.diceplanet.app.R
 import com.diceplanet.app.ui.boardgame.BoardGame
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 
 class HomeFragment : Fragment() {
@@ -23,6 +24,10 @@ class HomeFragment : Fragment() {
         FirebaseDatabase.getInstance(
             "https://project-diceplanet-default-rtdb.asia-southeast1.firebasedatabase.app/"
         ).reference
+    }
+
+    private val auth by lazy {
+        FirebaseAuth.getInstance()
     }
 
     private val gameImages = mapOf(
@@ -86,16 +91,18 @@ class HomeFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         // =========================
-        // Login
+        // User Header
         // =========================
 
         val tvLogin =
             view.findViewById<TextView>(R.id.tvLogin)
 
         tvLogin.setOnClickListener {
-            findNavController().navigate(
-                R.id.loginFragment
-            )
+            if (auth.currentUser == null) {
+                findNavController().navigate(
+                    R.id.loginFragment
+                )
+            }
         }
 
         // =========================
@@ -146,7 +153,6 @@ class HomeFragment : Fragment() {
         game2 = view.findViewById(R.id.gameCard2)
         game3 = view.findViewById(R.id.gameCard3)
 
-        // โหลดเกมจาก Firebase
         loadPopularGames()
 
         // =========================
@@ -159,6 +165,90 @@ class HomeFragment : Fragment() {
         tvAllGames.setOnClickListener {
             openBoardgame()
         }
+    }
+
+    // =====================================================
+    // อัปเดต User Header เมื่อกลับมาหน้า Home
+    // =====================================================
+
+    override fun onResume() {
+        super.onResume()
+
+        loadUserInfo()
+    }
+
+    // =====================================================
+    // โหลดข้อมูลผู้ใช้จาก Firebase
+    // =====================================================
+
+    private fun loadUserInfo() {
+
+        val tvLogin = view?.findViewById<TextView>(R.id.tvLogin)
+            ?: return
+
+        val tvRole = view?.findViewById<TextView>(R.id.tvRole)
+            ?: return
+
+        val user = auth.currentUser
+
+        // ยังไม่ได้ Login
+        if (user == null) {
+
+            tvLogin.text = "กรุณาเข้าสู่ระบบ"
+            tvRole.visibility = View.GONE
+
+            tvLogin.isClickable = true
+
+            return
+        }
+
+        // กำลังโหลดข้อมูล
+        tvLogin.text = "กำลังโหลดข้อมูล..."
+        tvRole.visibility = View.GONE
+
+        database.child("users")
+            .child(user.uid)
+            .get()
+            .addOnSuccessListener { snapshot ->
+
+                if (!isAdded || view == null) return@addOnSuccessListener
+
+                val username = snapshot.child("Username")
+                    .getValue(String::class.java)
+                    .orEmpty()
+
+                val role = snapshot.child("ID_Role")
+                    .getValue(String::class.java)
+                    .orEmpty()
+
+                if (username.isBlank()) {
+                    tvLogin.text = "ไม่พบข้อมูลผู้ใช้"
+                    tvRole.visibility = View.GONE
+                    return@addOnSuccessListener
+                }
+
+                // แสดงชื่อผู้ใช้
+                tvLogin.text = "สวัสดี, $username"
+
+                // แสดง Role
+                tvRole.text = when (role) {
+                    "Staff" -> "Staff"
+                    "Member" -> "Member"
+                    else -> role.ifBlank { "User" }
+                }
+
+                tvRole.visibility = View.VISIBLE
+
+                // ปิดการคลิกไปหน้า Login เมื่อเข้าสู่ระบบแล้ว
+                tvLogin.isClickable = false
+            }
+            .addOnFailureListener {
+
+                if (!isAdded || view == null) return@addOnFailureListener
+
+                tvLogin.text = "ไม่สามารถโหลดข้อมูลได้"
+                tvRole.visibility = View.GONE
+            }
     }
 
     // =====================================================
