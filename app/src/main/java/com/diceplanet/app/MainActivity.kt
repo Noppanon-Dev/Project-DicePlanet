@@ -124,7 +124,6 @@ class MainActivity : AppCompatActivity() {
 
                 R.id.bookingFragment,
                 R.id.booking1_1Fragment,
-                R.id.booking1_2Fragment,
                 R.id.booking1_3Fragment,
                 R.id.booking1_4Fragment,
                 R.id.booking1_5Fragment,
