@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="360dp"
+    android:height="112dp"
+    android:viewportWidth="360"
+    android:viewportHeight="112">
+
+    <!-- Upper soft wave -->
+    <path
+        android:fillColor="#66FFFFFF"
+        android:pathData="M0,34
+            C35,17 69,25 101,35
+            C139,48 164,17 203,23
+            C246,29 262,48 299,39
+            C326,32 344,22 360,25
+            L360,112 L0,112 Z" />
+
+    <!-- Middle lavender wave -->
+    <path
+        android:fillColor="#44DCCBFF"
+        android:pathData="M0,55
+            C40,37 76,44 112,54
+            C151,65 177,39 213,43
+            C255,48 282,68 316,53
+            C337,44 350,42 360,44
+            L360,112 L0,112 Z" />
+
+    <!-- Bottom soft wave -->
+    <path
+        android:fillColor="#55F5D9F8"
+        android:pathData="M0,78
+            C42,63 78,68 116,78
+            C155,89 183,67 222,69
+            C266,71 292,88 326,76
+            C340,71 351,69 360,70
+            L360,112 L0,112 Z" />
+
+    <!-- Stars -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M32,17 L34,23 L40,25 L34,27 L32,33 L30,27 L24,25 L30,23 Z" />
+
+    <path
+        android:fillColor="#CCFFFFFF"
+        android:pathData="M151,13 L153,18 L158,20 L153,22 L151,27 L149,22 L144,20 L149,18 Z" />
+
+    <path
+        android:fillColor="#DDFFFFFF"
+        android:pathData="M205,8 L206.5,12 L211,13.5 L206.5,15 L205,19 L203.5,15 L199,13.5 L203.5,12 Z" />
+
+    <path
+        android:fillColor="#AAFFFFFF"
+        android:pathData="M281,24 L282.5,28 L287,29.5 L282.5,31 L281,35 L279.5,31 L275,29.5 L279.5,28 Z" />
+
+    <path
+        android:fillColor="#AAFFFFFF"
+        android:pathData="M91,53 L92,56 L95,57 L92,58 L91,61 L90,58 L87,57 L90,56 Z" />
+
+</vector>
